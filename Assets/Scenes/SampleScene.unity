@@ -563,7 +563,9 @@ MonoBehaviour:
   buttonPrefab: {fileID: 6099842575645188637, guid: 3b25548a1b3e54f1e83971c24e56fd68, type: 3}
   selectModeButton: {fileID: 170233682}
   availableObjects:
-  - {fileID: 5348965345328594333, guid: a52d9891f4cd545e98aed047fa8b3355, type: 3}
+  - {fileID: 2639137894877670862, guid: a52d9891f4cd545e98aed047fa8b3355, type: 3}
+  - {fileID: 3917572773016685404, guid: b706d4a0a5ee748e784acc8cff090f13, type: 3}
+  - {fileID: 3557412393980140935, guid: 0d3fa07e6ad1743fa9e80007ddd4b636, type: 3}
   selectedButtonColor: {r: 0.8, g: 1, b: 0.8, a: 1}
   normalButtonColor: {r: 1, g: 1, b: 1, a: 1}
 --- !u!1 &958705890
@@ -595,6 +597,10 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: b463e7f5e784427c96341590e627da74, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  gridManager: {fileID: 1648124858}
+  previewLayer: 0
+  previewSortingLayer: Default
+  previewSortingOrder: 100
 --- !u!4 &958705892
 Transform:
   m_ObjectHideFlags: 0

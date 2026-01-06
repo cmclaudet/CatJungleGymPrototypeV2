@@ -171,8 +171,16 @@ public class BuildingUI : MonoBehaviour
         {
             selectedImage.color = selectedButtonColor;
         }
-        
-        // todo tell the building controller which object is selected
+
+        // Tell building controller to start placement mode
+        if (buildingController != null)
+        {
+            buildingController.StartPlacementMode(availableObjects[index]);
+        }
+        else
+        {
+            Debug.LogError("BuildingUI: BuildingController reference is null!");
+        }
     }
     
     /// <summary>
@@ -190,8 +198,12 @@ public class BuildingUI : MonoBehaviour
             }
             currentlySelectedButton = null;
         }
-        
-        // todo tell the building controller to deselect the placement mode
+
+        // Tell building controller to cancel placement mode
+        if (buildingController != null)
+        {
+            buildingController.CancelPlacementMode();
+        }
     }
 }
 
