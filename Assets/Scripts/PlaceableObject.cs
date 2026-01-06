@@ -16,6 +16,8 @@ public class PlaceableObject : MonoBehaviour
 
     [Tooltip("Normal color after placement")]
     public Color normalColor = Color.white;
+    
+    public bool isFloor = false;
 
     // Runtime data - set by GridManager when placed
     [HideInInspector]
