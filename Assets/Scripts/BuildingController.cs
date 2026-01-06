@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.EventSystems;
 
 /// <summary>
 /// Manages object placement preview and handles placement input
@@ -28,7 +29,6 @@ public class BuildingController : MonoBehaviour
     private Camera mainCamera;
     private Vector3 lastMouseWorldPos;
     private Vector2Int lastGridPosition;
-    private bool lastValidState;
 
     private void Awake()
     {
@@ -151,13 +151,7 @@ public class BuildingController : MonoBehaviour
 
         // Check placement validity
         bool isValidPlacement = gridManager.CanPlaceObject(gridPos, currentPreviewObject.size);
-
-        // Update visual feedback only if state changed
-        if (isValidPlacement != lastValidState)
-        {
-            currentPreviewObject.SetPreviewState(isValidPlacement);
-            lastValidState = isValidPlacement;
-        }
+        currentPreviewObject.SetPreviewState(isValidPlacement);
     }
 
     /// <summary>
@@ -165,6 +159,11 @@ public class BuildingController : MonoBehaviour
     /// </summary>
     private void HandlePlacementInput()
     {
+        if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject())
+        {
+            return;
+        }
+        
         // Left click to place
         if (Input.GetMouseButtonDown(0))
         {
