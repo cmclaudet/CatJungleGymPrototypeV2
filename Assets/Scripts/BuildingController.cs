@@ -117,13 +117,6 @@ public class BuildingController : MonoBehaviour
             currentPreviewObject.spriteRenderer.sortingOrder = previewSortingOrder;
         }
 
-        // Disable any colliders on preview
-        Collider2D[] colliders = currentPreviewObject.GetComponentsInChildren<Collider2D>();
-        foreach (Collider2D col in colliders)
-        {
-            col.enabled = false;
-        }
-
         // Initialize position at mouse
         lastGridPosition = Vector2Int.zero;
         UpdatePreviewPosition();
@@ -218,10 +211,6 @@ public class BuildingController : MonoBehaviour
         if (gridManager.PlaceObject(placedScript, gridPos))
         {
             Debug.Log($"Placed {currentPrefab.name} at grid position {gridPos}");
-
-            // // Create a new preview to continue placing
-            // Destroy(currentPreviewObject);
-            // CreatePreview();
         }
         else
         {
