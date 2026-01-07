@@ -7,14 +7,29 @@ public class Cat : MonoBehaviour
     [Tooltip("Speed at which the cat moves between grid cells")]
     public float moveSpeed = 3f;
 
+    [Tooltip("Jump range in grid cells")]
+    public int jumpRange = 2;
+
+    [Tooltip("Height of the jump arc")]
+    public float jumpArcHeight = 2f;
+
     [Header("Debug")]
     public bool showDebugPath = true;
     public Color pathColor = Color.cyan;
+
+    public float jumpChance = 0.2f;
 
     private enum CellType
     {
         Floor,
         Pole
+    }
+
+    private enum MovementType
+    {
+        Idle,
+        Walk,
+        Jump
     }
 
     private struct PathNode
@@ -34,8 +49,11 @@ public class Cat : MonoBehaviour
     private List<PathNode> path = new List<PathNode>();
     private PathNode currentNode;
     private PathNode? targetNode;
-    private bool isMoving = false;
+    // private bool isMoving = false;
     private int lastFloorDirection = 0; // -1 for left, 1 for right, 0 for no horizontal movement
+    private MovementType currentMovementType = MovementType.Idle;
+    private float jumpProgress = 0f;
+    private Vector3 jumpStartPosition;
 
     private void Start()
     {
@@ -44,11 +62,11 @@ public class Cat : MonoBehaviour
 
     private void Update()
     {
-        if (isMoving && targetNode.HasValue)
+        if (currentMovementType != MovementType.Idle && targetNode.HasValue)
         {
             MoveTowardsTarget();
         }
-        else if (!isMoving)
+        else if (currentMovementType == MovementType.Idle)
         {
             // Try to find next move
             FindNextMove();
@@ -85,19 +103,60 @@ public class Cat : MonoBehaviour
 
     private void FindNextMove()
     {
-        List<PathNode> validMoves = GetValidMoves(currentNode.gridPosition, currentNode.cellType, lastFloorDirection);
+        List<PathNode> validPathMoves = GetValidMoves(currentNode.gridPosition, currentNode.cellType, lastFloorDirection);
+        List<PathNode> validJumps = GetValidJumps(currentNode.gridPosition);
 
-        if (validMoves.Count == 0)
+        List<PathNode> chosenMoves = new List<PathNode>();
+
+        // Determine which type of movement to use
+        if (validPathMoves.Count > 0 && validJumps.Count > 0)
         {
-            // No more valid moves, cat stops
-            Debug.Log("Cat has no more valid moves");
+            // Both available, roll jump chance
+            if (Random.value < jumpChance)
+            {
+                chosenMoves = validPathMoves;
+                currentMovementType = MovementType.Walk;
+            }
+            else
+            {
+                chosenMoves = validJumps;
+                currentMovementType = MovementType.Jump;
+            }
+        }
+        else if (validPathMoves.Count > 0)
+        {
+            chosenMoves = validPathMoves;
+            currentMovementType = MovementType.Walk;
+        }
+        else if (validJumps.Count > 0)
+        {
+            chosenMoves = validJumps;
+            currentMovementType = MovementType.Jump;
+        }
+        else
+        {
+            // No valid moves at all
+            Debug.Log("Cat has no more valid moves, setting to idle");
+            currentMovementType = MovementType.Idle;
             return;
         }
 
-        // Choose random valid move
-        int randomIndex = Random.Range(0, validMoves.Count);
-        PathNode nextNode = validMoves[randomIndex];
-        
+        ChooseRandomMove(chosenMoves);
+        // isMoving = true;
+
+        if (currentMovementType == MovementType.Jump)
+        {
+            jumpStartPosition = transform.position;
+            jumpProgress = 0f;
+        }
+    }
+
+    private void ChooseRandomMove(List<PathNode> chosenMoves)
+    {
+        // Choose random move from chosen category
+        int randomIndex = Random.Range(0, chosenMoves.Count);
+        PathNode nextNode = chosenMoves[randomIndex];
+
         var xDiff = nextNode.gridPosition.x - currentNode.gridPosition.x;
         var scaleX = nextNode.cellType == CellType.Pole ? 1 : (xDiff >= 0 ? 1 : -1);
         transform.localScale = new Vector3(scaleX, 1, 1);
@@ -105,7 +164,6 @@ public class Cat : MonoBehaviour
         // Set as target and start moving
         targetNode = nextNode;
         path.Add(nextNode);
-        isMoving = true;
     }
 
     private List<PathNode> GetValidMoves(Vector2Int currentGridPos, CellType currentCellType, int previousFloorDirection)
@@ -171,6 +229,48 @@ public class Cat : MonoBehaviour
         return validMoves;
     }
 
+    private List<PathNode> GetValidJumps(Vector2Int currentGridPos)
+    {
+        GridManager gridManager = GridManager.Instance;
+        List<PathNode> validJumps = new List<PathNode>();
+
+        if (gridManager == null) return validJumps;
+
+        // Check all positions within Manhattan distance of jumpRange
+        for (int dx = -jumpRange; dx <= jumpRange; dx++)
+        {
+            for (int dy = -jumpRange; dy <= jumpRange; dy++)
+            {
+                // Skip the current position
+                if (dx == 0 && dy == 0) continue;
+
+                // Calculate Manhattan distance
+                int manhattanDistance = Mathf.Abs(dx) + Mathf.Abs(dy);
+
+                // Only consider positions within the jump range
+                if (manhattanDistance > jumpRange) continue;
+
+                Vector2Int targetPos = currentGridPos + new Vector2Int(dx, dy);
+
+                // Check if floor exists at target
+                if (IsFloorOccupied(targetPos))
+                {
+                    Vector3 worldPos = gridManager.GridToWorldCenter(targetPos, Vector2Int.one);
+                    validJumps.Add(new PathNode(targetPos, CellType.Floor, worldPos));
+                }
+
+                // Check if pole exists at target
+                if (IsPoleOccupied(targetPos))
+                {
+                    Vector3 worldPos = gridManager.GridToWorldCenter(targetPos, Vector2Int.one);
+                    validJumps.Add(new PathNode(targetPos, CellType.Pole, worldPos));
+                }
+            }
+        }
+
+        return validJumps;
+    }
+
     private bool IsFloorOccupied(Vector2Int gridPos)
     {
         GridManager gridManager = GridManager.Instance;
@@ -207,9 +307,24 @@ public class Cat : MonoBehaviour
     {
         if (!targetNode.HasValue)
         {
-            isMoving = false;
+            currentMovementType = MovementType.Idle;
+            // isMoving = false;
             return;
         }
+
+        if (currentMovementType == MovementType.Jump)
+        {
+            MoveWithJumpArc();
+        }
+        else
+        {
+            MoveLinear();
+        }
+    }
+
+    private void MoveLinear()
+    {
+        if (!targetNode.HasValue) return;
 
         Vector3 targetPosition = targetNode.Value.worldPosition;
 
@@ -219,31 +334,82 @@ public class Cat : MonoBehaviour
         // Check if we've reached the target
         if (Vector3.Distance(transform.position, targetPosition) < 0.01f)
         {
-            transform.position = targetPosition;
-            transform.rotation = Quaternion.Euler(0, 0, targetNode.Value.cellType == CellType.Floor ? 0 : 90);
-
-            // Calculate direction if moving between floors horizontally
-            if (currentNode.cellType == CellType.Floor && targetNode.Value.cellType == CellType.Floor)
-            {
-                int deltaX = targetNode.Value.gridPosition.x - currentNode.gridPosition.x;
-                if (deltaX < 0)
-                    lastFloorDirection = -1; // Moved left
-                else if (deltaX > 0)
-                    lastFloorDirection = 1; // Moved right
-            }
-            else if (targetNode.Value.cellType == CellType.Pole || currentNode.cellType == CellType.Pole)
-            {
-                // Reset direction when transitioning to/from pole
-                lastFloorDirection = 0;
-            }
-            
-            // Update current node to the target we just reached
-            currentNode = targetNode.Value;
-            targetNode = null;
-            isMoving = false;
-
-            // Next update will look for a new move
+            OnReachTarget(targetPosition);
         }
+    }
+
+    private void MoveWithJumpArc()
+    {
+        if (!targetNode.HasValue) return;
+
+        Vector3 targetPosition = targetNode.Value.worldPosition;
+        float distance = Vector3.Distance(jumpStartPosition, targetPosition);
+        float jumpDuration = distance / moveSpeed;
+
+        jumpProgress += Time.deltaTime / jumpDuration;
+        jumpProgress = Mathf.Clamp01(jumpProgress);
+
+        // Linear interpolation for horizontal movement
+        Vector3 currentPos = Vector3.Lerp(jumpStartPosition, targetPosition, jumpProgress);
+
+        // Add parabolic arc for vertical offset
+        float arc = jumpArcHeight * Mathf.Sin(jumpProgress * Mathf.PI);
+        currentPos.y += arc;
+
+        transform.position = currentPos;
+
+        // Check if jump is complete
+        if (jumpProgress >= 1f)
+        {
+            OnReachTarget(targetPosition);
+        }
+    }
+
+    private void OnReachTarget(Vector3 targetPosition)
+    {
+        if (!targetNode.HasValue) return;
+
+        transform.position = targetPosition;
+        transform.rotation = Quaternion.Euler(0, 0, targetNode.Value.cellType == CellType.Floor ? 0 : 90);
+
+        // Calculate direction if moving between floors horizontally
+        if (currentNode.cellType == CellType.Floor && targetNode.Value.cellType == CellType.Floor)
+        {
+            int deltaX = targetNode.Value.gridPosition.x - currentNode.gridPosition.x;
+            if (deltaX < 0)
+                lastFloorDirection = -1; // Moved left
+            else if (deltaX > 0)
+                lastFloorDirection = 1; // Moved right
+        }
+        else if (targetNode.Value.cellType == CellType.Pole || currentNode.cellType == CellType.Pole)
+        {
+            // Reset direction when transitioning to/from pole
+            lastFloorDirection = 0;
+        }
+
+        // Update current node to the target we just reached
+        currentNode = targetNode.Value;
+        if (currentMovementType == MovementType.Walk)
+        {
+            // Try find next node in path
+            List<PathNode> validPathMoves = GetValidMoves(currentNode.gridPosition, currentNode.cellType, lastFloorDirection);
+            if (validPathMoves.Count > 0)
+            {
+                ChooseRandomMove(validPathMoves);
+            }
+            else
+            {
+                targetNode = null;
+                currentMovementType = MovementType.Idle;
+            }
+        } else if (currentMovementType == MovementType.Jump)
+        {
+            targetNode = null;
+            currentMovementType = MovementType.Idle;
+        }
+        // isMoving = false;
+
+        // Next update will look for a new move
     }
 
     private void OnDrawGizmos()
