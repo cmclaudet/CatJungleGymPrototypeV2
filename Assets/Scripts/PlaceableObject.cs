@@ -16,14 +16,17 @@ public class PlaceableObject : MonoBehaviour
 
     [Tooltip("Normal color after placement")]
     public Color normalColor = Color.white;
+
+    [Tooltip("If object is pole it becomes part of the pathfinding system")]
+    public bool isPole = false;
     
-    [Tooltip("If object is floor it occupies only floor grid")]
+    [Tooltip("If object is floor it occupies only floor grid and becomes part of the pathfinding system")]
     public bool isFloor = false;
 
     [Tooltip("If object needs floor its bottom row on X axis must be aligned with a occupied floor grid cells")]
     public bool needsFloor = false;
 
-    [Tooltip("If true, creates floor cells in the row immediately above the object's top row")]
+    [Tooltip("If true, creates floor cells in the row immediately above the object's top row which is also part of the pathfinding system")]
     public bool hasTopFloor = false;
 
     // Runtime data - set by GridManager when placed

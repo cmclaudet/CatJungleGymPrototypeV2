@@ -184,6 +184,7 @@ MonoBehaviour:
   validColor: {r: 0.5, g: 1, b: 0.5, a: 0.7}
   invalidColor: {r: 1, g: 0.3, b: 0.3, a: 0.7}
   normalColor: {r: 1, g: 1, b: 1, a: 1}
+  isPole: 1
   isFloor: 0
   needsFloor: 0
   hasTopFloor: 0

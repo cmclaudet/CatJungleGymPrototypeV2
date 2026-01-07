@@ -28,6 +28,9 @@ public class GridManager : MonoBehaviour
 
     // Track which floor grid cells are occupied
     private bool[,] occupiedFloorCells;
+    
+    // Track which pole grid cells are occupied
+    private bool[,] occupiedPoleCells;
 
     // Track which cells are bottom rows of non-floor objects (for floor placement validation)
     private bool[,] bottomRowCells;
@@ -50,6 +53,7 @@ public class GridManager : MonoBehaviour
         // Initialize the grid
         occupiedCells = new bool[gridWidth, gridHeight];
         occupiedFloorCells = new bool[gridWidth, gridHeight];
+        occupiedPoleCells = new bool[gridWidth, gridHeight];
         bottomRowCells = new bool[gridWidth, gridHeight];
         PreoccupyFloor();
     }
@@ -334,6 +338,18 @@ public class GridManager : MonoBehaviour
             {
                 bottomRowCells[gridPosition.x + x, gridPosition.y] = true;
             }
+
+            // If this is a pole object, also mark in pole grid
+            if (placeableObject.isPole)
+            {
+                for (int x = 0; x < placeableObject.size.x; x++)
+                {
+                    for (int y = 0; y < placeableObject.size.y; y++)
+                    {
+                        occupiedPoleCells[gridPosition.x + x, gridPosition.y + y] = true;
+                    }
+                }
+            }
         }
 
         // If object has top floor, mark those cells in floor grid
@@ -399,6 +415,24 @@ public class GridManager : MonoBehaviour
                     if (cellX >= 0 && cellX < gridWidth && cellY >= 0 && cellY < gridHeight)
                     {
                         occupiedCells[cellX, cellY] = false;
+                    }
+                }
+            }
+
+            // If this was a pole object, clear pole grid cells
+            if (placeableObject.isPole)
+            {
+                for (int x = 0; x < placeableObject.size.x; x++)
+                {
+                    for (int y = 0; y < placeableObject.size.y; y++)
+                    {
+                        int cellX = gridPos.x + x;
+                        int cellY = gridPos.y + y;
+
+                        if (cellX >= 0 && cellX < gridWidth && cellY >= 0 && cellY < gridHeight)
+                        {
+                            occupiedPoleCells[cellX, cellY] = false;
+                        }
                     }
                 }
             }
@@ -495,6 +529,7 @@ public class GridManager : MonoBehaviour
         // Reset all occupancy arrays
         occupiedCells = new bool[gridWidth, gridHeight];
         occupiedFloorCells = new bool[gridWidth, gridHeight];
+        occupiedPoleCells = new bool[gridWidth, gridHeight];
         bottomRowCells = new bool[gridWidth, gridHeight];
 
         // Re-initialize the default floor
