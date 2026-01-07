@@ -25,10 +25,13 @@ public class GridManager : MonoBehaviour
     
     // Track which grid cells are occupied
     private bool[,] occupiedCells;
-    
+
     // Track which floor grid cells are occupied
     private bool[,] occupiedFloorCells;
-    
+
+    // Track which cells are bottom rows of non-floor objects (for floor placement validation)
+    private bool[,] bottomRowCells;
+
     // Track all placed objects
     private List<PlaceableObject> placedObjects = new List<PlaceableObject>();
     
@@ -47,6 +50,7 @@ public class GridManager : MonoBehaviour
         // Initialize the grid
         occupiedCells = new bool[gridWidth, gridHeight];
         occupiedFloorCells = new bool[gridWidth, gridHeight];
+        bottomRowCells = new bool[gridWidth, gridHeight];
         PreoccupyFloor();
     }
 
@@ -122,11 +126,11 @@ public class GridManager : MonoBehaviour
     }
 
     /// <summary>
-    /// Checks if all cells for an object are unoccupied in the appropriate grid
+    /// Checks if all cells for an object are unoccupied in the appropriate grid(s)
     /// </summary>
     /// <param name="gridPosition">Bottom-left grid position</param>
     /// <param name="size">Size of the object</param>
-    /// <param name="isFloor">Whether this is a floor object (checks floor grid)</param>
+    /// <param name="isFloor">Whether this is a floor object</param>
     /// <returns>True if all required cells are free</returns>
     public bool AreCellsAvailable(Vector2Int gridPosition, Vector2Int size, bool isFloor)
     {
@@ -134,16 +138,44 @@ public class GridManager : MonoBehaviour
         if (!IsWithinBounds(gridPosition, size))
             return false;
 
-        // Choose which grid to check based on object type
-        bool[,] gridToCheck = isFloor ? occupiedFloorCells : occupiedCells;
-
-        // Check each cell the object would occupy
-        for (int x = 0; x < size.x; x++)
+        if (isFloor)
         {
-            for (int y = 0; y < size.y; y++)
+            // Floor objects: check that floor grid is free AND cells are valid placement locations
+            for (int x = 0; x < size.x; x++)
             {
-                if (gridToCheck[gridPosition.x + x, gridPosition.y + y])
-                    return false;
+                for (int y = 0; y < size.y; y++)
+                {
+                    int cellX = gridPosition.x + x;
+                    int cellY = gridPosition.y + y;
+
+                    // Must not overlap with other floor objects
+                    if (occupiedFloorCells[cellX, cellY])
+                        return false;
+
+                    // Floor objects can only overlap with non floor objects if they are at the bottom row of the object
+                    if (occupiedCells[cellX, cellY] && !bottomRowCells[cellX, cellY])
+                        return false;
+                }
+            }
+        }
+        else
+        {
+            // Non-floor objects: bottom row can overlap floors, other rows cannot
+            for (int x = 0; x < size.x; x++)
+            {
+                for (int y = 0; y < size.y; y++)
+                {
+                    int cellX = gridPosition.x + x;
+                    int cellY = gridPosition.y + y;
+
+                    // Always check if non-floor grid is occupied
+                    if (occupiedCells[cellX, cellY])
+                        return false;
+
+                    // For rows above the bottom row, also check floor grid
+                    if (y > 0 && occupiedFloorCells[cellX, cellY])
+                        return false;
+                }
             }
         }
 
@@ -222,15 +254,32 @@ public class GridManager : MonoBehaviour
             return false;
         }
 
-        // Choose which grid to mark based on object type
-        bool[,] gridToMark = placeableObject.isFloor ? occupiedFloorCells : occupiedCells;
-
-        // Mark cells as occupied in the appropriate grid
-        for (int x = 0; x < placeableObject.size.x; x++)
+        if (placeableObject.isFloor)
         {
-            for (int y = 0; y < placeableObject.size.y; y++)
+            // Mark floor grid cells as occupied
+            for (int x = 0; x < placeableObject.size.x; x++)
             {
-                gridToMark[gridPosition.x + x, gridPosition.y + y] = true;
+                for (int y = 0; y < placeableObject.size.y; y++)
+                {
+                    occupiedFloorCells[gridPosition.x + x, gridPosition.y + y] = true;
+                }
+            }
+        }
+        else
+        {
+            // Mark non-floor grid cells as occupied
+            for (int x = 0; x < placeableObject.size.x; x++)
+            {
+                for (int y = 0; y < placeableObject.size.y; y++)
+                {
+                    occupiedCells[gridPosition.x + x, gridPosition.y + y] = true;
+                }
+            }
+
+            // Mark bottom row cells (enables floor objects to be placed here)
+            for (int x = 0; x < placeableObject.size.x; x++)
+            {
+                bottomRowCells[gridPosition.x + x, gridPosition.y] = true;
             }
         }
 
@@ -257,21 +306,70 @@ public class GridManager : MonoBehaviour
 
         Vector2Int gridPos = placeableObject.gridPosition;
 
-        // Choose which grid to clear based on object type
-        bool[,] gridToClear = placeableObject.isFloor ? occupiedFloorCells : occupiedCells;
-
-        // Free cells from the appropriate grid
-        for (int x = 0; x < placeableObject.size.x; x++)
+        if (placeableObject.isFloor)
         {
-            for (int y = 0; y < placeableObject.size.y; y++)
+            // Free floor grid cells
+            for (int x = 0; x < placeableObject.size.x; x++)
+            {
+                for (int y = 0; y < placeableObject.size.y; y++)
+                {
+                    int cellX = gridPos.x + x;
+                    int cellY = gridPos.y + y;
+
+                    if (cellX >= 0 && cellX < gridWidth && cellY >= 0 && cellY < gridHeight)
+                    {
+                        occupiedFloorCells[cellX, cellY] = false;
+                    }
+                }
+            }
+        }
+        else
+        {
+            // Free non-floor grid cells
+            for (int x = 0; x < placeableObject.size.x; x++)
+            {
+                for (int y = 0; y < placeableObject.size.y; y++)
+                {
+                    int cellX = gridPos.x + x;
+                    int cellY = gridPos.y + y;
+
+                    if (cellX >= 0 && cellX < gridWidth && cellY >= 0 && cellY < gridHeight)
+                    {
+                        occupiedCells[cellX, cellY] = false;
+                    }
+                }
+            }
+
+            // Clear bottom row tracking
+            for (int x = 0; x < placeableObject.size.x; x++)
             {
                 int cellX = gridPos.x + x;
-                int cellY = gridPos.y + y;
+                int cellY = gridPos.y;
 
-                // Bounds check in case of data corruption
                 if (cellX >= 0 && cellX < gridWidth && cellY >= 0 && cellY < gridHeight)
                 {
-                    gridToClear[cellX, cellY] = false;
+                    // Only clear if no other object has a bottom row here
+                    // Check if any other object occupies this cell as a bottom row
+                    bool hasOtherBottomRow = false;
+                    foreach (var obj in placedObjects)
+                    {
+                        if (obj != placeableObject && !obj.isFloor)
+                        {
+                            // Check if this object's bottom row includes this cell
+                            if (obj.gridPosition.y == cellY &&
+                                cellX >= obj.gridPosition.x &&
+                                cellX < obj.gridPosition.x + obj.size.x)
+                            {
+                                hasOtherBottomRow = true;
+                                break;
+                            }
+                        }
+                    }
+
+                    if (!hasOtherBottomRow)
+                    {
+                        bottomRowCells[cellX, cellY] = false;
+                    }
                 }
             }
         }
@@ -295,9 +393,10 @@ public class GridManager : MonoBehaviour
 
         placedObjects.Clear();
 
-        // Reset both occupancy arrays
+        // Reset all occupancy arrays
         occupiedCells = new bool[gridWidth, gridHeight];
         occupiedFloorCells = new bool[gridWidth, gridHeight];
+        bottomRowCells = new bool[gridWidth, gridHeight];
 
         // Re-initialize the default floor
         PreoccupyFloor();
