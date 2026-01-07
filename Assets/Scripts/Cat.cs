@@ -17,12 +17,12 @@ public class Cat : MonoBehaviour
     public bool showDebugPath = true;
     public Color pathColor = Color.cyan;
 
-    public float jumpChanceWeight = 1f;
-    public float pauseChanceWeight = 2f;
+    public float jumpChanceWeight = 2f;
+    public float pauseChanceWeight = 0.5f;
     public float walkChanceWeight = 3f;
     
-    public float minPauseDuration = 4f;
-    public float maxPauseDuration = 10f;
+    public float minPauseDuration = 2f;
+    public float maxPauseDuration = 3f;
 
     private enum CellType
     {
@@ -64,6 +64,7 @@ public class Cat : MonoBehaviour
     private WeightedRandom twoWeightedRandom;
     private float pauseDuration;
     private float pauseTimer;
+    private int consecutiveHorizontalWalks = 0;
 
     private void Start()
     {
@@ -142,20 +143,32 @@ public class Cat : MonoBehaviour
         if (validPathMoves.Count > 0 && validJumps.Count > 0)
         {
             // Both available, roll all chance
+            // If cat is at the bottom make jump chance higher
+            if (currentNode.gridPosition.y == 0)
+            {
+                var higherJumpChance = jumpChanceWeight * 3;
+                threeWeightedRandom.UpdateWeights(new List<float>{higherJumpChance, walkChanceWeight, pauseChanceWeight});
+            }
+            else
+            {
+                threeWeightedRandom.UpdateWeights(new List<float>{jumpChanceWeight, walkChanceWeight, pauseChanceWeight});
+            }
             var index = threeWeightedRandom.GetRandomIndex();
             if (index == 0)
             {
                 chosenMoves = validJumps;
                 currentMovementType = MovementType.Jump;
+                consecutiveHorizontalWalks = 0;
             }
             else if (index == 1)
             {
                 chosenMoves = validPathMoves;
                 currentMovementType = MovementType.Walk;
-            } 
+            }
             else if (index == 2)
             {
                 currentMovementType = MovementType.Pause;
+                consecutiveHorizontalWalks = 0;
                 SetPauseDuration();
                 return;
             }
@@ -171,6 +184,7 @@ public class Cat : MonoBehaviour
             } else if (index == 1)
             {
                 currentMovementType = MovementType.Pause;
+                consecutiveHorizontalWalks = 0;
                 SetPauseDuration();
                 return;
             }
@@ -183,10 +197,12 @@ public class Cat : MonoBehaviour
             {
                 chosenMoves = validJumps;
                 currentMovementType = MovementType.Jump;
-            } 
+                consecutiveHorizontalWalks = 0;
+            }
             else if (index == 1)
             {
                 currentMovementType = MovementType.Pause;
+                consecutiveHorizontalWalks = 0;
                 SetPauseDuration();
                 return;
             }
@@ -196,6 +212,7 @@ public class Cat : MonoBehaviour
             // No valid moves at all
             Debug.Log("Cat has no more valid moves, setting to pause");
             currentMovementType = MovementType.Pause;
+            consecutiveHorizontalWalks = 0;
             SetPauseDuration();
             return;
         }
@@ -496,27 +513,46 @@ public class Cat : MonoBehaviour
                 lastFloorDirection = -1; // Moved left
             else if (deltaX > 0)
                 lastFloorDirection = 1; // Moved right
+
+            // Increment consecutive horizontal walks if we're walking
+            if (currentMovementType == MovementType.Walk && deltaX != 0)
+            {
+                consecutiveHorizontalWalks++;
+            }
         }
         else if (targetNode.Value.cellType == CellType.Pole || currentNode.cellType == CellType.Pole)
         {
-            // Reset direction when transitioning to/from pole
+            // Reset direction and counter when transitioning to/from pole
             lastFloorDirection = 0;
+            consecutiveHorizontalWalks = 0;
         }
 
         // Update current node to the target we just reached
         currentNode = targetNode.Value;
         if (currentMovementType == MovementType.Walk)
         {
-            // Try find next node in path
-            List<PathNode> validPathMoves = GetValidMoves(currentNode.gridPosition, currentNode.cellType, lastFloorDirection);
-            if (validPathMoves.Count > 0)
-            {
-                ChooseRandomMove(validPathMoves);
-            }
-            else
+            // Check if we've walked 3 consecutive horizontal cells
+            if (consecutiveHorizontalWalks >= 3)
             {
                 targetNode = null;
                 currentMovementType = MovementType.Idle;
+                consecutiveHorizontalWalks = 0;
+                lastFloorDirection = 0;
+            }
+            else
+            {
+                // Try find next node in path
+                List<PathNode> validPathMoves = GetValidMoves(currentNode.gridPosition, currentNode.cellType, lastFloorDirection);
+                if (validPathMoves.Count > 0)
+                {
+                    ChooseRandomMove(validPathMoves);
+                }
+                else
+                {
+                    targetNode = null;
+                    currentMovementType = MovementType.Idle;
+                    lastFloorDirection = 0;
+                }
             }
         } else if (currentMovementType == MovementType.Jump)
         {
