@@ -97,6 +97,10 @@ public class Cat : MonoBehaviour
         // Choose random valid move
         int randomIndex = Random.Range(0, validMoves.Count);
         PathNode nextNode = validMoves[randomIndex];
+        
+        var xDiff = nextNode.gridPosition.x - currentNode.gridPosition.x;
+        var scaleX = nextNode.cellType == CellType.Pole ? 1 : (xDiff >= 0 ? 1 : -1);
+        transform.localScale = new Vector3(scaleX, 1, 1);
 
         // Set as target and start moving
         targetNode = nextNode;
@@ -216,6 +220,7 @@ public class Cat : MonoBehaviour
         if (Vector3.Distance(transform.position, targetPosition) < 0.01f)
         {
             transform.position = targetPosition;
+            transform.rotation = Quaternion.Euler(0, 0, targetNode.Value.cellType == CellType.Floor ? 0 : 90);
 
             // Calculate direction if moving between floors horizontally
             if (currentNode.cellType == CellType.Floor && targetNode.Value.cellType == CellType.Floor)
@@ -231,7 +236,7 @@ public class Cat : MonoBehaviour
                 // Reset direction when transitioning to/from pole
                 lastFloorDirection = 0;
             }
-
+            
             // Update current node to the target we just reached
             currentNode = targetNode.Value;
             targetNode = null;
