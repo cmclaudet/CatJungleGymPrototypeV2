@@ -295,6 +295,34 @@ public class GridManager : MonoBehaviour
         return IsWithinBounds(gridPosition, size) && AreCellsAvailable(gridPosition, size, false);
     }
 
+    // ==================== PATHFINDING HELPERS ====================
+
+    /// <summary>
+    /// Checks if a specific grid cell is occupied by a floor object
+    /// </summary>
+    /// <param name="gridPosition">Grid position to check</param>
+    /// <returns>True if the cell is occupied by a floor</returns>
+    public bool IsFloorOccupied(Vector2Int gridPosition)
+    {
+        if (!IsWithinBounds(gridPosition, Vector2Int.one))
+            return false;
+
+        return occupiedFloorCells[gridPosition.x, gridPosition.y];
+    }
+
+    /// <summary>
+    /// Checks if a specific grid cell is occupied by a pole object
+    /// </summary>
+    /// <param name="gridPosition">Grid position to check</param>
+    /// <returns>True if the cell is occupied by a pole</returns>
+    public bool IsPoleOccupied(Vector2Int gridPosition)
+    {
+        if (!IsWithinBounds(gridPosition, Vector2Int.one))
+            return false;
+
+        return occupiedPoleCells[gridPosition.x, gridPosition.y];
+    }
+
     // ==================== PLACEMENT TRACKING ====================
 
     /// <summary>
