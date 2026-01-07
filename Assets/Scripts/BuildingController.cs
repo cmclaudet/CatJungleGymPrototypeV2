@@ -149,8 +149,8 @@ public class BuildingController : MonoBehaviour
         // Update preview position
         currentPreviewObject.transform.position = snappedWorldPos;
 
-        // Check placement validity
-        bool isValidPlacement = gridManager.CanPlaceObject(gridPos, currentPreviewObject.size);
+        // Check placement validity (passes whole object to check isFloor and needsFloor)
+        bool isValidPlacement = gridManager.CanPlaceObject(gridPos, currentPreviewObject);
         currentPreviewObject.SetPreviewState(isValidPlacement);
     }
 
@@ -187,8 +187,8 @@ public class BuildingController : MonoBehaviour
 
         Vector2Int gridPos = lastGridPosition;
 
-        // Validate placement
-        if (!gridManager.CanPlaceObject(gridPos, currentPreviewObject.size))
+        // Validate placement (passes whole object to check isFloor and needsFloor)
+        if (!gridManager.CanPlaceObject(gridPos, currentPreviewObject))
         {
             Debug.Log("Cannot place object here - invalid position");
             // Could add audio feedback or shake animation here

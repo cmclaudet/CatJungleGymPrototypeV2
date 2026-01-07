@@ -17,7 +17,11 @@ public class PlaceableObject : MonoBehaviour
     [Tooltip("Normal color after placement")]
     public Color normalColor = Color.white;
     
+    [Tooltip("If object is floor it occupies only floor grid")]
     public bool isFloor = false;
+    
+    [Tooltip("If object needs floor its bottom row on X axis must be aligned with a occupied floor grid cells")]
+    public bool needsFloor = false;
 
     // Runtime data - set by GridManager when placed
     [HideInInspector]
