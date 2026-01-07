@@ -17,7 +17,12 @@ public class Cat : MonoBehaviour
     public bool showDebugPath = true;
     public Color pathColor = Color.cyan;
 
-    public float jumpChance = 0.2f;
+    public float jumpChanceWeight = 1f;
+    public float pauseChanceWeight = 4f;
+    public float walkChanceWeight = 3f;
+    
+    public float minPauseDuration = 4f;
+    public float maxPauseDuration = 10f;
 
     private enum CellType
     {
@@ -28,6 +33,7 @@ public class Cat : MonoBehaviour
     private enum MovementType
     {
         Idle,
+        Pause,
         Walk,
         Jump
     }
@@ -54,14 +60,24 @@ public class Cat : MonoBehaviour
     private MovementType currentMovementType = MovementType.Idle;
     private float jumpProgress = 0f;
     private Vector3 jumpStartPosition;
+    private WeightedRandom threeWeightedRandom;
+    private WeightedRandom twoWeightedRandom;
+    private float pauseDuration;
+    private float pauseTimer;
 
     private void Start()
     {
         InitializePosition();
+        threeWeightedRandom = new WeightedRandom(jumpChanceWeight, walkChanceWeight, pauseChanceWeight);
+        twoWeightedRandom = new WeightedRandom(jumpChanceWeight, pauseChanceWeight);
     }
 
     private void Update()
     {
+        if (currentMovementType == MovementType.Pause)
+        {
+            UpdatePause();
+        }
         if (currentMovementType != MovementType.Idle && targetNode.HasValue)
         {
             MoveTowardsTarget();
@@ -70,6 +86,20 @@ public class Cat : MonoBehaviour
         {
             // Try to find next move
             FindNextMove();
+        }
+    }
+
+    private void UpdatePause()
+    {
+        if (pauseTimer >= pauseDuration)
+        {
+            currentMovementType = MovementType.Idle;
+            pauseTimer = 0f;
+            pauseDuration = 0f;
+        }
+        else
+        {
+            pauseTimer += Time.deltaTime;
         }
     }
 
@@ -111,33 +141,62 @@ public class Cat : MonoBehaviour
         // Determine which type of movement to use
         if (validPathMoves.Count > 0 && validJumps.Count > 0)
         {
-            // Both available, roll jump chance
-            if (Random.value < jumpChance)
-            {
-                chosenMoves = validPathMoves;
-                currentMovementType = MovementType.Walk;
-            }
-            else
+            // Both available, roll all chance
+            var index = threeWeightedRandom.GetRandomIndex();
+            if (index == 0)
             {
                 chosenMoves = validJumps;
                 currentMovementType = MovementType.Jump;
             }
+            else if (index == 1)
+            {
+                chosenMoves = validPathMoves;
+                currentMovementType = MovementType.Walk;
+            } 
+            else if (index == 2)
+            {
+                currentMovementType = MovementType.Pause;
+                SetPauseDuration();
+                return;
+            }
         }
         else if (validPathMoves.Count > 0)
         {
-            chosenMoves = validPathMoves;
-            currentMovementType = MovementType.Walk;
+            twoWeightedRandom.UpdateWeights(new List<float>{walkChanceWeight, pauseChanceWeight});
+            var index = twoWeightedRandom.GetRandomIndex();
+            if (index == 0)
+            {
+                chosenMoves = validPathMoves;
+                currentMovementType = MovementType.Walk;
+            } else if (index == 1)
+            {
+                currentMovementType = MovementType.Pause;
+                SetPauseDuration();
+                return;
+            }
         }
         else if (validJumps.Count > 0)
         {
-            chosenMoves = validJumps;
-            currentMovementType = MovementType.Jump;
+            twoWeightedRandom.UpdateWeights(new List<float>{jumpChanceWeight, pauseChanceWeight});
+            var index = twoWeightedRandom.GetRandomIndex();
+            if (index == 0)
+            {
+                chosenMoves = validJumps;
+                currentMovementType = MovementType.Jump;
+            } 
+            else if (index == 1)
+            {
+                currentMovementType = MovementType.Pause;
+                SetPauseDuration();
+                return;
+            }
         }
         else
         {
             // No valid moves at all
-            Debug.Log("Cat has no more valid moves, setting to idle");
-            currentMovementType = MovementType.Idle;
+            Debug.Log("Cat has no more valid moves, setting to pause");
+            currentMovementType = MovementType.Pause;
+            SetPauseDuration();
             return;
         }
 
@@ -149,6 +208,11 @@ public class Cat : MonoBehaviour
             jumpStartPosition = transform.position;
             jumpProgress = 0f;
         }
+    }
+
+    private void SetPauseDuration()
+    {
+        pauseDuration = Random.Range(minPauseDuration, maxPauseDuration);
     }
 
     private void ChooseRandomMove(List<PathNode> chosenMoves)
