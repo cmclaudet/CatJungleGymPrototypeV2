@@ -18,7 +18,7 @@ public class Cat : MonoBehaviour
     public Color pathColor = Color.cyan;
 
     public float jumpChanceWeight = 1f;
-    public float pauseChanceWeight = 4f;
+    public float pauseChanceWeight = 2f;
     public float walkChanceWeight = 3f;
     
     public float minPauseDuration = 4f;
@@ -319,20 +319,72 @@ public class Cat : MonoBehaviour
                 // Check if floor exists at target
                 if (IsFloorOccupied(targetPos))
                 {
-                    Vector3 worldPos = gridManager.GridToWorldCenter(targetPos, Vector2Int.one);
-                    validJumps.Add(new PathNode(targetPos, CellType.Floor, worldPos));
+                    // Only allow floor-to-floor jumps if not connected
+                    if (currentNode.cellType != CellType.Floor || !AreFloorsConnected(currentGridPos, targetPos))
+                    {
+                        Vector3 worldPos = gridManager.GridToWorldCenter(targetPos, Vector2Int.one);
+                        validJumps.Add(new PathNode(targetPos, CellType.Floor, worldPos));
+                    }
                 }
 
                 // Check if pole exists at target
                 if (IsPoleOccupied(targetPos))
                 {
-                    Vector3 worldPos = gridManager.GridToWorldCenter(targetPos, Vector2Int.one);
-                    validJumps.Add(new PathNode(targetPos, CellType.Pole, worldPos));
+                    // Only allow pole-to-pole jumps if not connected
+                    if (currentNode.cellType != CellType.Pole || !ArePolesConnected(currentGridPos, targetPos))
+                    {
+                        Vector3 worldPos = gridManager.GridToWorldCenter(targetPos, Vector2Int.one);
+                        validJumps.Add(new PathNode(targetPos, CellType.Pole, worldPos));
+                    }
                 }
             }
         }
 
         return validJumps;
+    }
+
+    private bool AreFloorsConnected(Vector2Int from, Vector2Int to)
+    {
+        // Floors are connected if they're on the same Y axis and
+        // there's a continuous horizontal path of floors between them
+        if (from.y != to.y) return false;
+
+        // Determine direction and range
+        int startX = Mathf.Min(from.x, to.x);
+        int endX = Mathf.Max(from.x, to.x);
+
+        // Check if all floor cells between start and end exist
+        for (int x = startX; x <= endX; x++)
+        {
+            if (!IsFloorOccupied(new Vector2Int(x, from.y)))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private bool ArePolesConnected(Vector2Int from, Vector2Int to)
+    {
+        // Poles are connected if they're on the same X axis and
+        // there's a continuous vertical path of poles between them
+        if (from.x != to.x) return false;
+
+        // Determine direction and range
+        int startY = Mathf.Min(from.y, to.y);
+        int endY = Mathf.Max(from.y, to.y);
+
+        // Check if all pole cells between start and end exist
+        for (int y = startY; y <= endY; y++)
+        {
+            if (!IsPoleOccupied(new Vector2Int(from.x, y)))
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private bool IsFloorOccupied(Vector2Int gridPos)
