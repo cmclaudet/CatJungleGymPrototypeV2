@@ -126,6 +126,24 @@ public class GridManager : MonoBehaviour
     }
 
     /// <summary>
+    /// Checks if top floor cells (if object has top floor) are within bounds
+    /// </summary>
+    /// <param name="gridPosition">Grid coordinates of object</param>
+    /// <param name="size">Size of the object</param>
+    /// <returns>True if top floor row would be within bounds</returns>
+    private bool AreTopFloorCellsInBounds(Vector2Int gridPosition, Vector2Int size)
+    {
+        int topFloorY = gridPosition.y + size.y;
+
+        // Check if top floor row is within height bounds
+        if (topFloorY >= gridHeight)
+            return false;
+
+        // X bounds already checked by object itself
+        return true;
+    }
+
+    /// <summary>
     /// Checks if all cells for an object are unoccupied in the appropriate grid(s)
     /// </summary>
     /// <param name="gridPosition">Bottom-left grid position</param>
@@ -205,22 +223,57 @@ public class GridManager : MonoBehaviour
     }
 
     /// <summary>
+    /// Validates that top floor cells (if hasTopFloor) can be placed
+    /// </summary>
+    /// <param name="gridPosition">Grid position of the object</param>
+    /// <param name="size">Size of the object</param>
+    /// <returns>True if top floor cells are valid for placement</returns>
+    private bool AreTopFloorCellsAvailable(Vector2Int gridPosition, Vector2Int size)
+    {
+        int topFloorY = gridPosition.y + size.y;
+
+        // Check each cell in the top floor row
+        for (int x = 0; x < size.x; x++)
+        {
+            int cellX = gridPosition.x + x;
+
+            // Top floor cells cannot overlap with other floor objects
+            if (occupiedFloorCells[cellX, topFloorY])
+                return false;
+
+            // Top floor cells can only overlap with non-floor objects if they are bottom rows
+            if (occupiedCells[cellX, topFloorY] && !bottomRowCells[cellX, topFloorY])
+                return false;
+        }
+
+        return true;
+    }
+
+    /// <summary>
     /// Combined validation check for placement
     /// </summary>
     /// <param name="gridPosition">Grid position to check</param>
-    /// <param name="placeableObject">The object to place (contains size, isFloor, needsFloor)</param>
+    /// <param name="placeableObject">The object to place (contains size, isFloor, needsFloor, hasTopFloor)</param>
     /// <returns>True if placement is valid</returns>
     public bool CanPlaceObject(Vector2Int gridPosition, PlaceableObject placeableObject)
     {
         if (placeableObject == null)
             return false;
 
-        // Check bounds
+        // Check bounds for the object itself
         if (!IsWithinBounds(gridPosition, placeableObject.size))
+            return false;
+
+        // If object has top floor, check that those cells are in bounds too
+        if (placeableObject.hasTopFloor && !AreTopFloorCellsInBounds(gridPosition, placeableObject.size))
             return false;
 
         // Check if cells are available in the appropriate grid
         if (!AreCellsAvailable(gridPosition, placeableObject.size, placeableObject.isFloor))
+            return false;
+
+        // If object has top floor, validate those cells can be placed
+        if (placeableObject.hasTopFloor && !AreTopFloorCellsAvailable(gridPosition, placeableObject.size))
             return false;
 
         // If object needs floor support, check that bottom row has floor
@@ -280,6 +333,16 @@ public class GridManager : MonoBehaviour
             for (int x = 0; x < placeableObject.size.x; x++)
             {
                 bottomRowCells[gridPosition.x + x, gridPosition.y] = true;
+            }
+        }
+
+        // If object has top floor, mark those cells in floor grid
+        if (placeableObject.hasTopFloor)
+        {
+            int topFloorY = gridPosition.y + placeableObject.size.y;
+            for (int x = 0; x < placeableObject.size.x; x++)
+            {
+                occupiedFloorCells[gridPosition.x + x, topFloorY] = true;
             }
         }
 
@@ -369,6 +432,42 @@ public class GridManager : MonoBehaviour
                     if (!hasOtherBottomRow)
                     {
                         bottomRowCells[cellX, cellY] = false;
+                    }
+                }
+            }
+        }
+
+        // If object has top floor, clear those cells from floor grid
+        if (placeableObject.hasTopFloor)
+        {
+            int topFloorY = gridPos.y + placeableObject.size.y;
+            for (int x = 0; x < placeableObject.size.x; x++)
+            {
+                int cellX = gridPos.x + x;
+
+                if (cellX >= 0 && cellX < gridWidth && topFloorY >= 0 && topFloorY < gridHeight)
+                {
+                    // Only clear if no other object has a top floor here
+                    bool hasOtherTopFloor = false;
+                    foreach (var obj in placedObjects)
+                    {
+                        if (obj != placeableObject && obj.hasTopFloor)
+                        {
+                            int objTopFloorY = obj.gridPosition.y + obj.size.y;
+                            // Check if this object's top floor includes this cell
+                            if (objTopFloorY == topFloorY &&
+                                cellX >= obj.gridPosition.x &&
+                                cellX < obj.gridPosition.x + obj.size.x)
+                            {
+                                hasOtherTopFloor = true;
+                                break;
+                            }
+                        }
+                    }
+
+                    if (!hasOtherTopFloor)
+                    {
+                        occupiedFloorCells[cellX, topFloorY] = false;
                     }
                 }
             }
