@@ -46,8 +46,16 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   moveSpeed: 3
+  jumpRange: 3
+  jumpArcHeight: 2
+  maxJumpDuration: 0.3
   showDebugPath: 1
   pathColor: {r: 0, g: 1, b: 1, a: 1}
+  jumpChanceWeight: 2
+  pauseChanceWeight: 3
+  walkChanceWeight: 3
+  minPauseDuration: 2
+  maxPauseDuration: 3
 --- !u!1 &5040789036253464466
 GameObject:
   m_ObjectHideFlags: 0

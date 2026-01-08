@@ -13,6 +13,9 @@ public class Cat : MonoBehaviour
     [Tooltip("Height of the jump arc")]
     public float jumpArcHeight = 2f;
 
+    [Tooltip("Max jump duration")]
+    public float maxJumpDuration = 0.3f;
+
     [Header("Debug")]
     public bool showDebugPath = true;
     public Color pathColor = Color.cyan;
@@ -58,6 +61,7 @@ public class Cat : MonoBehaviour
     private int lastFloorDirection = 0; // -1 for left, 1 for right, 0 for no horizontal movement
     private MovementType currentMovementType = MovementType.Idle;
     private float jumpProgress = 0f;
+    private float jumpDuration;
     private Vector3 jumpStartPosition;
     private WeightedRandom threeWeightedRandom;
     private WeightedRandom twoWeightedRandom;
@@ -65,6 +69,7 @@ public class Cat : MonoBehaviour
     private float pauseTimer;
     private int consecutiveHorizontalWalks = 0;
     private Dictionary<Vector2Int, float> visitHistory = new Dictionary<Vector2Int, float>();
+    private int maxHorizontalWalks;
 
     private void Start()
     {
@@ -146,7 +151,7 @@ public class Cat : MonoBehaviour
             // If cat is at the bottom make jump chance higher
             if (currentNode.gridPosition.y == 0)
             {
-                var higherJumpChance = jumpChanceWeight * 3;
+                var higherJumpChance = jumpChanceWeight * 2;
                 threeWeightedRandom.UpdateWeights(new List<float>{higherJumpChance, walkChanceWeight, pauseChanceWeight});
             }
             else
@@ -225,6 +230,13 @@ public class Cat : MonoBehaviour
         {
             jumpStartPosition = transform.position;
             jumpProgress = 0f;
+            float jumpDistance = Vector3.Distance(transform.position, targetNode.Value.worldPosition);
+            var maxJumpDistance = GridManager.Instance.cellSize * jumpRange;
+            jumpDuration = maxJumpDuration * (jumpDistance / maxJumpDistance);
+        } 
+        else if (currentMovementType == MovementType.Walk)
+        {
+            maxHorizontalWalks = Random.Range(2, 4);
         }
     }
 
@@ -512,26 +524,49 @@ public class Cat : MonoBehaviour
         if (!targetNode.HasValue) return;
 
         Vector3 targetPosition = targetNode.Value.worldPosition;
-        float distance = Vector3.Distance(jumpStartPosition, targetPosition);
-        float jumpDuration = distance / moveSpeed;
+        // float distance = Vector3.Distance(jumpStartPosition, targetPosition);
+        // float jumpDuration = distance / moveSpeed;
 
         jumpProgress += Time.deltaTime / jumpDuration;
         jumpProgress = Mathf.Clamp01(jumpProgress);
 
-        // Linear interpolation for horizontal movement
-        Vector3 currentPos = Vector3.Lerp(jumpStartPosition, targetPosition, jumpProgress);
-
-        // Add parabolic arc for vertical offset
-        float arc = jumpArcHeight * Mathf.Sin(jumpProgress * Mathf.PI);
-        currentPos.y += arc;
-
-        transform.position = currentPos;
+        Vector3 newPosition = CalculateJumpPosition(jumpStartPosition, targetPosition, jumpProgress);
+        transform.position = newPosition;
+        //
+        // // Linear interpolation for horizontal movement
+        // Vector3 currentPos = Vector3.Lerp(jumpStartPosition, targetPosition, jumpProgress);
+        //
+        // // Add parabolic arc for vertical offset
+        // float arc = jumpArcHeight * Mathf.Sin(jumpProgress * Mathf.PI);
+        // currentPos.y += arc;
+        //
+        // transform.position = currentPos;
 
         // Check if jump is complete
         if (jumpProgress >= 1f)
         {
             OnReachTarget(targetPosition);
         }
+    }
+    
+    /// <summary>
+    /// Calculate position along a parabolic jump arc
+    /// </summary>
+    private Vector3 CalculateJumpPosition(Vector3 start, Vector3 end, float t)
+    {
+        // Linear interpolation for horizontal movement
+        Vector3 linearPos = Vector3.Lerp(start, end, t);
+        
+        // Parabolic arc for vertical movement
+        // Arc goes up then down, reaching peak at t=0.5
+        float maxJumpHeight = GridManager.Instance.cellSize * jumpRange;
+        float heightRatio = Mathf.Min(end.y - start.y, 0f) / maxJumpHeight;
+        var activeJumpArcHeight = Mathf.Max(0.2f, heightRatio * jumpArcHeight); // Minimum 0.2 units of arc height
+        
+        float heightOffset = activeJumpArcHeight * 4f * t * (1f - t); // Parabola formula
+        
+        linearPos.y += heightOffset;
+        return linearPos;
     }
 
     private void OnReachTarget(Vector3 targetPosition)
@@ -571,7 +606,7 @@ public class Cat : MonoBehaviour
         if (currentMovementType == MovementType.Walk)
         {
             // Check if we've walked 3 consecutive horizontal cells
-            if (consecutiveHorizontalWalks >= 3)
+            if (consecutiveHorizontalWalks >= maxHorizontalWalks)
             {
                 targetNode = null;
                 currentMovementType = MovementType.Idle;
