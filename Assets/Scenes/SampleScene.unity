@@ -344,7 +344,7 @@ Camera:
   far clip plane: 1000
   field of view: 34
   orthographic: 1
-  orthographic size: 5
+  orthographic size: 5.1
   m_Depth: -1
   m_CullingMask:
     serializedVersion: 2
@@ -392,7 +392,7 @@ MonoBehaviour:
   enableZoom: 1
   zoomSpeed: 2
   minZoom: 3
-  maxZoom: 6
+  maxZoom: 5.1
   useBoundaries: 1
   minX: -2
   maxX: 2

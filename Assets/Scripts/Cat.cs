@@ -432,8 +432,12 @@ public class Cat : MonoBehaviour
                     // Only allow pole-to-pole jumps if not connected
                     if (currentNode.cellType != CellType.Pole || !ArePolesConnected(currentGridPos, targetPos))
                     {
-                        Vector3 worldPos = gridManager.GridToWorldCenter(targetPos, Vector2Int.one);
-                        validJumps.Add(new PathNode(targetPos, CellType.Pole, worldPos));
+                        // Constrain: cannot jump to poles at a lower Y position
+                        if (targetPos.y >= currentGridPos.y)
+                        {
+                            Vector3 worldPos = gridManager.GridToWorldCenter(targetPos, Vector2Int.one);
+                            validJumps.Add(new PathNode(targetPos, CellType.Pole, worldPos));
+                        }
                     }
                 }
             }
