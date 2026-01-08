@@ -43,7 +43,8 @@ public class Cat : MonoBehaviour
         Idle,
         Pause,
         Walk,
-        Jump
+        Jump,
+        Interact
     }
 
     private struct PathNode
@@ -656,15 +657,45 @@ public class Cat : MonoBehaviour
 
         // Update current node to the target we just reached
         currentNode = targetNode.Value;
+
+        if (currentNode.cellType == CellType.Floor)
+        {
+            // Check if cat is on a bed interaction cell
+            bool interactionTriggered = false;
+            BedObject[] beds = FindObjectsByType<BedObject>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+            foreach (BedObject bed in beds)
+            {
+                if (bed.isPreview || !bed.CanInteract())
+                    continue;
+
+                // Check each interaction cell of this bed
+                foreach (Vector2Int interactionCell in bed.interactionCells)
+                {
+                    // Calculate world grid position of this interaction cell
+                    Vector2Int worldInteractionCell = bed.gridPosition + interactionCell;
+
+                    if (currentNode.gridPosition == worldInteractionCell)
+                    {
+                        // Cat is on an interaction cell, trigger interaction
+                        bed.Interact(this);
+                        currentMovementType = MovementType.Interact;
+                        targetNode = null;
+                        interactionTriggered = true;
+                        break;
+                    }
+                }
+
+                if (interactionTriggered)
+                    break;
+            }
+        }
+        
         if (currentMovementType == MovementType.Walk)
         {
             // Check if we've walked 3 consecutive horizontal cells
             if (consecutiveHorizontalWalks >= maxHorizontalWalks)
             {
-                targetNode = null;
-                currentMovementType = MovementType.Idle;
-                consecutiveHorizontalWalks = 0;
-                lastFloorDirection = 0;
+                SetIdle();
             }
             else
             {
@@ -686,6 +717,14 @@ public class Cat : MonoBehaviour
             targetNode = null;
             currentMovementType = MovementType.Idle;
         }
+    }
+
+    public void SetIdle()
+    {
+        currentMovementType = MovementType.Idle;
+        lastFloorDirection = 0;
+        consecutiveHorizontalWalks = 0;
+        targetNode = null;
     }
 
     private void OnDrawGizmos()

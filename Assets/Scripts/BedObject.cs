@@ -46,6 +46,7 @@ public class BedObject : PlaceableObject
         currentCats.Remove(sleepPosition.name);
         
         cat.SetExpression(Expressions.Default);
+        cat.SetIdle();
         cat.transform.parent = null;
         cat.transform.localPosition = previousPosition;
         cat.transform.localScale = previousScale;

@@ -60,7 +60,7 @@ MonoBehaviour:
   repetitionPenaltyFactor: 0.1
   minPauseDuration: 2
   maxPauseDuration: 3
-  rend: {fileID: 0}
+  rend: {fileID: 4348476329552798151}
 --- !u!114 &4348476329552798151
 MonoBehaviour:
   m_ObjectHideFlags: 0
