@@ -23,7 +23,10 @@ public class Cat : MonoBehaviour
     public float jumpChanceWeight = 2f;
     public float pauseChanceWeight = 0.5f;
     public float walkChanceWeight = 3f;
-    
+
+    [Tooltip("Factor to reduce weight of last movement type (lower = more penalty)")]
+    public float repetitionPenaltyFactor = 0.1f;
+
     public float minPauseDuration = 2f;
     public float maxPauseDuration = 3f;
 
@@ -70,6 +73,7 @@ public class Cat : MonoBehaviour
     private int consecutiveHorizontalWalks = 0;
     private Dictionary<Vector2Int, float> visitHistory = new Dictionary<Vector2Int, float>();
     private int maxHorizontalWalks;
+    private MovementType lastMovementType = MovementType.Idle;
 
     private void Start()
     {
@@ -149,30 +153,48 @@ public class Cat : MonoBehaviour
         {
             // Both available, roll all chance
             // If cat is at the bottom make jump chance higher
+            float jumpWeight = jumpChanceWeight;
+            float walkWeight = walkChanceWeight;
+            float pauseWeight = pauseChanceWeight;
+
             if (currentNode.gridPosition.y == 0)
             {
-                var higherJumpChance = jumpChanceWeight * 2;
-                threeWeightedRandom.UpdateWeights(new List<float>{higherJumpChance, walkChanceWeight, pauseChanceWeight});
+                jumpWeight *= 2;
             }
-            else
+
+            // Reduce weight of last movement type to avoid repetition
+            if (lastMovementType == MovementType.Jump)
             {
-                threeWeightedRandom.UpdateWeights(new List<float>{jumpChanceWeight, walkChanceWeight, pauseChanceWeight});
+                jumpWeight *= repetitionPenaltyFactor;
             }
+            else if (lastMovementType == MovementType.Walk)
+            {
+                walkWeight *= repetitionPenaltyFactor;
+            }
+            else if (lastMovementType == MovementType.Pause)
+            {
+                pauseWeight *= repetitionPenaltyFactor;
+            }
+
+            threeWeightedRandom.UpdateWeights(new List<float>{jumpWeight, walkWeight, pauseWeight});
             var index = threeWeightedRandom.GetRandomIndex();
             if (index == 0)
             {
                 chosenMoves = validJumps;
                 currentMovementType = MovementType.Jump;
+                lastMovementType = MovementType.Jump;
                 consecutiveHorizontalWalks = 0;
             }
             else if (index == 1)
             {
                 chosenMoves = validPathMoves;
                 currentMovementType = MovementType.Walk;
+                lastMovementType = MovementType.Walk;
             }
             else if (index == 2)
             {
                 currentMovementType = MovementType.Pause;
+                lastMovementType = MovementType.Pause;
                 consecutiveHorizontalWalks = 0;
                 SetPauseDuration();
                 return;
@@ -180,15 +202,30 @@ public class Cat : MonoBehaviour
         }
         else if (validPathMoves.Count > 0)
         {
-            twoWeightedRandom.UpdateWeights(new List<float>{walkChanceWeight, pauseChanceWeight});
+            float walkWeight = walkChanceWeight;
+            float pauseWeight = pauseChanceWeight;
+
+            // Reduce weight of last movement type to avoid repetition
+            if (lastMovementType == MovementType.Walk)
+            {
+                walkWeight *= repetitionPenaltyFactor;
+            }
+            else if (lastMovementType == MovementType.Pause)
+            {
+                pauseWeight *= repetitionPenaltyFactor;
+            }
+
+            twoWeightedRandom.UpdateWeights(new List<float>{walkWeight, pauseWeight});
             var index = twoWeightedRandom.GetRandomIndex();
             if (index == 0)
             {
                 chosenMoves = validPathMoves;
                 currentMovementType = MovementType.Walk;
+                lastMovementType = MovementType.Walk;
             } else if (index == 1)
             {
                 currentMovementType = MovementType.Pause;
+                lastMovementType = MovementType.Pause;
                 consecutiveHorizontalWalks = 0;
                 SetPauseDuration();
                 return;
@@ -196,17 +233,32 @@ public class Cat : MonoBehaviour
         }
         else if (validJumps.Count > 0)
         {
-            twoWeightedRandom.UpdateWeights(new List<float>{jumpChanceWeight, pauseChanceWeight});
+            float jumpWeight = jumpChanceWeight;
+            float pauseWeight = pauseChanceWeight;
+
+            // Reduce weight of last movement type to avoid repetition
+            if (lastMovementType == MovementType.Jump)
+            {
+                jumpWeight *= repetitionPenaltyFactor;
+            }
+            else if (lastMovementType == MovementType.Pause)
+            {
+                pauseWeight *= repetitionPenaltyFactor;
+            }
+
+            twoWeightedRandom.UpdateWeights(new List<float>{jumpWeight, pauseWeight});
             var index = twoWeightedRandom.GetRandomIndex();
             if (index == 0)
             {
                 chosenMoves = validJumps;
                 currentMovementType = MovementType.Jump;
+                lastMovementType = MovementType.Jump;
                 consecutiveHorizontalWalks = 0;
             }
             else if (index == 1)
             {
                 currentMovementType = MovementType.Pause;
+                lastMovementType = MovementType.Pause;
                 consecutiveHorizontalWalks = 0;
                 SetPauseDuration();
                 return;
@@ -217,6 +269,7 @@ public class Cat : MonoBehaviour
             // No valid moves at all
             Debug.Log("Cat has no more valid moves, setting to pause");
             currentMovementType = MovementType.Pause;
+            lastMovementType = MovementType.Pause;
             consecutiveHorizontalWalks = 0;
             SetPauseDuration();
             return;
@@ -524,23 +577,12 @@ public class Cat : MonoBehaviour
         if (!targetNode.HasValue) return;
 
         Vector3 targetPosition = targetNode.Value.worldPosition;
-        // float distance = Vector3.Distance(jumpStartPosition, targetPosition);
-        // float jumpDuration = distance / moveSpeed;
 
         jumpProgress += Time.deltaTime / jumpDuration;
         jumpProgress = Mathf.Clamp01(jumpProgress);
 
         Vector3 newPosition = CalculateJumpPosition(jumpStartPosition, targetPosition, jumpProgress);
         transform.position = newPosition;
-        //
-        // // Linear interpolation for horizontal movement
-        // Vector3 currentPos = Vector3.Lerp(jumpStartPosition, targetPosition, jumpProgress);
-        //
-        // // Add parabolic arc for vertical offset
-        // float arc = jumpArcHeight * Mathf.Sin(jumpProgress * Mathf.PI);
-        // currentPos.y += arc;
-        //
-        // transform.position = currentPos;
 
         // Check if jump is complete
         if (jumpProgress >= 1f)
@@ -633,8 +675,6 @@ public class Cat : MonoBehaviour
             targetNode = null;
             currentMovementType = MovementType.Idle;
         }
-
-        // Next update will look for a new move
     }
 
     private void OnDrawGizmos()

@@ -54,6 +54,7 @@ MonoBehaviour:
   jumpChanceWeight: 2
   pauseChanceWeight: 3
   walkChanceWeight: 3
+  repetitionPenaltyFactor: 0.1
   minPauseDuration: 2
   maxPauseDuration: 3
 --- !u!1 &5040789036253464466
