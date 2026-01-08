@@ -32,7 +32,7 @@ public class PlaceableObject : MonoBehaviour
     // Runtime data - set by GridManager when placed
     [HideInInspector]
     public Vector2Int gridPosition;
-    
+
     public bool isPreview = false;
 
     private void Awake()

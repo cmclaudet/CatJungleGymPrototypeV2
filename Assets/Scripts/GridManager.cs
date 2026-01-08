@@ -37,6 +37,10 @@ public class GridManager : MonoBehaviour
 
     // Track all placed objects
     private List<PlaceableObject> placedObjects = new List<PlaceableObject>();
+
+    // Map grid positions to PlaceableObjects for pathfinding visit tracking
+    private Dictionary<Vector2Int, PlaceableObject> floorObjectMap = new Dictionary<Vector2Int, PlaceableObject>();
+    private Dictionary<Vector2Int, PlaceableObject> poleObjectMap = new Dictionary<Vector2Int, PlaceableObject>();
     
     private static GridManager instance;
     public static GridManager Instance => instance;
@@ -323,6 +327,28 @@ public class GridManager : MonoBehaviour
         return occupiedPoleCells[gridPosition.x, gridPosition.y];
     }
 
+    /// <summary>
+    /// Gets the PlaceableObject at a floor grid position
+    /// </summary>
+    /// <param name="gridPosition">Grid position to check</param>
+    /// <returns>PlaceableObject if one exists at this floor position, null otherwise</returns>
+    public PlaceableObject GetFloorObjectAt(Vector2Int gridPosition)
+    {
+        floorObjectMap.TryGetValue(gridPosition, out PlaceableObject obj);
+        return obj;
+    }
+
+    /// <summary>
+    /// Gets the PlaceableObject at a pole grid position
+    /// </summary>
+    /// <param name="gridPosition">Grid position to check</param>
+    /// <returns>PlaceableObject if one exists at this pole position, null otherwise</returns>
+    public PlaceableObject GetPoleObjectAt(Vector2Int gridPosition)
+    {
+        poleObjectMap.TryGetValue(gridPosition, out PlaceableObject obj);
+        return obj;
+    }
+
     // ==================== PLACEMENT TRACKING ====================
 
     /// <summary>
@@ -346,7 +372,9 @@ public class GridManager : MonoBehaviour
             {
                 for (int y = 0; y < placeableObject.size.y; y++)
                 {
-                    occupiedFloorCells[gridPosition.x + x, gridPosition.y + y] = true;
+                    Vector2Int cellPos = new Vector2Int(gridPosition.x + x, gridPosition.y + y);
+                    occupiedFloorCells[cellPos.x, cellPos.y] = true;
+                    floorObjectMap[cellPos] = placeableObject;
                 }
             }
         }
@@ -374,7 +402,9 @@ public class GridManager : MonoBehaviour
                 {
                     for (int y = 0; y < placeableObject.size.y; y++)
                     {
-                        occupiedPoleCells[gridPosition.x + x, gridPosition.y + y] = true;
+                        Vector2Int cellPos = new Vector2Int(gridPosition.x + x, gridPosition.y + y);
+                        occupiedPoleCells[cellPos.x, cellPos.y] = true;
+                        poleObjectMap[cellPos] = placeableObject;
                     }
                 }
             }
@@ -386,7 +416,9 @@ public class GridManager : MonoBehaviour
             int topFloorY = gridPosition.y + placeableObject.size.y;
             for (int x = 0; x < placeableObject.size.x; x++)
             {
-                occupiedFloorCells[gridPosition.x + x, topFloorY] = true;
+                Vector2Int cellPos = new Vector2Int(gridPosition.x + x, topFloorY);
+                occupiedFloorCells[cellPos.x, cellPos.y] = true;
+                floorObjectMap[cellPos] = placeableObject;
             }
         }
 
@@ -426,6 +458,7 @@ public class GridManager : MonoBehaviour
                     if (cellX >= 0 && cellX < gridWidth && cellY >= 0 && cellY < gridHeight)
                     {
                         occupiedFloorCells[cellX, cellY] = false;
+                        floorObjectMap.Remove(new Vector2Int(cellX, cellY));
                     }
                 }
             }
@@ -460,6 +493,7 @@ public class GridManager : MonoBehaviour
                         if (cellX >= 0 && cellX < gridWidth && cellY >= 0 && cellY < gridHeight)
                         {
                             occupiedPoleCells[cellX, cellY] = false;
+                            poleObjectMap.Remove(new Vector2Int(cellX, cellY));
                         }
                     }
                 }
@@ -530,6 +564,7 @@ public class GridManager : MonoBehaviour
                     if (!hasOtherTopFloor)
                     {
                         occupiedFloorCells[cellX, topFloorY] = false;
+                        floorObjectMap.Remove(new Vector2Int(cellX, topFloorY));
                     }
                 }
             }
@@ -559,6 +594,10 @@ public class GridManager : MonoBehaviour
         occupiedFloorCells = new bool[gridWidth, gridHeight];
         occupiedPoleCells = new bool[gridWidth, gridHeight];
         bottomRowCells = new bool[gridWidth, gridHeight];
+
+        // Clear object maps
+        floorObjectMap.Clear();
+        poleObjectMap.Clear();
 
         // Re-initialize the default floor
         PreoccupyFloor();

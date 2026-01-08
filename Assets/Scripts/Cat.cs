@@ -8,7 +8,7 @@ public class Cat : MonoBehaviour
     public float moveSpeed = 3f;
 
     [Tooltip("Jump range in grid cells")]
-    public int jumpRange = 2;
+    public int jumpRange = 3;
 
     [Tooltip("Height of the jump arc")]
     public float jumpArcHeight = 2f;
@@ -55,7 +55,6 @@ public class Cat : MonoBehaviour
     private List<PathNode> path = new List<PathNode>();
     private PathNode currentNode;
     private PathNode? targetNode;
-    // private bool isMoving = false;
     private int lastFloorDirection = 0; // -1 for left, 1 for right, 0 for no horizontal movement
     private MovementType currentMovementType = MovementType.Idle;
     private float jumpProgress = 0f;
@@ -65,6 +64,7 @@ public class Cat : MonoBehaviour
     private float pauseDuration;
     private float pauseTimer;
     private int consecutiveHorizontalWalks = 0;
+    private Dictionary<Vector2Int, float> visitHistory = new Dictionary<Vector2Int, float>();
 
     private void Start()
     {
@@ -217,8 +217,9 @@ public class Cat : MonoBehaviour
             return;
         }
 
-        ChooseRandomMove(chosenMoves);
-        // isMoving = true;
+        // Only prioritize moves by least recently visited when jumping
+        bool shouldPrioritizeMove = (currentMovementType == MovementType.Jump);
+        ChooseRandomMove(chosenMoves, shouldPrioritizeMove);
 
         if (currentMovementType == MovementType.Jump)
         {
@@ -232,10 +233,22 @@ public class Cat : MonoBehaviour
         pauseDuration = Random.Range(minPauseDuration, maxPauseDuration);
     }
 
-    private void ChooseRandomMove(List<PathNode> chosenMoves)
+    private void ChooseRandomMove(List<PathNode> chosenMoves, bool biasTowardsStart = false)
     {
         // Choose random move from chosen category
-        int randomIndex = Random.Range(0, chosenMoves.Count);
+        int randomIndex;
+
+        if (biasTowardsStart && chosenMoves.Count > 1)
+        {
+            // Bias towards the first half of the list (least recently visited)
+            int biasedRange = Mathf.Max(1, chosenMoves.Count / 2);
+            randomIndex = Random.Range(0, biasedRange);
+        }
+        else
+        {
+            randomIndex = Random.Range(0, chosenMoves.Count);
+        }
+
         PathNode nextNode = chosenMoves[randomIndex];
 
         var xDiff = nextNode.gridPosition.x - currentNode.gridPosition.x;
@@ -357,7 +370,27 @@ public class Cat : MonoBehaviour
             }
         }
 
+        // Sort by least recently visited by this cat (prioritize older visit times)
+        validJumps.Sort((a, b) =>
+        {
+            float aVisitTime = GetLastVisitTime(a);
+            float bVisitTime = GetLastVisitTime(b);
+            return aVisitTime.CompareTo(bVisitTime);
+        });
+
         return validJumps;
+    }
+
+    private float GetLastVisitTime(PathNode node)
+    {
+        // Check this cat's own visit history
+        if (visitHistory.TryGetValue(node.gridPosition, out float visitTime))
+        {
+            return visitTime;
+        }
+
+        // Never visited by this cat
+        return float.NegativeInfinity;
     }
 
     private bool AreFloorsConnected(Vector2Int from, Vector2Int to)
@@ -441,7 +474,6 @@ public class Cat : MonoBehaviour
         if (!targetNode.HasValue)
         {
             currentMovementType = MovementType.Idle;
-            // isMoving = false;
             return;
         }
 
@@ -505,6 +537,9 @@ public class Cat : MonoBehaviour
         transform.position = targetPosition;
         transform.rotation = Quaternion.Euler(0, 0, targetNode.Value.cellType == CellType.Floor ? 0 : 90);
 
+        // Update this cat's visit history for this location
+        visitHistory[targetNode.Value.gridPosition] = Time.time;
+
         // Calculate direction if moving between floors horizontally
         if (currentNode.cellType == CellType.Floor && targetNode.Value.cellType == CellType.Floor)
         {
@@ -559,7 +594,6 @@ public class Cat : MonoBehaviour
             targetNode = null;
             currentMovementType = MovementType.Idle;
         }
-        // isMoving = false;
 
         // Next update will look for a new move
     }
