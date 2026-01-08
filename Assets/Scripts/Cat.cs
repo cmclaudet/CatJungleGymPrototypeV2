@@ -254,6 +254,10 @@ public class Cat : MonoBehaviour
         var xDiff = nextNode.gridPosition.x - currentNode.gridPosition.x;
         var scaleX = nextNode.cellType == CellType.Pole ? 1 : (xDiff >= 0 ? 1 : -1);
         transform.localScale = new Vector3(scaleX, 1, 1);
+        if (currentMovementType == MovementType.Jump)
+        {
+            transform.rotation = Quaternion.identity;
+        }
 
         // Set as target and start moving
         targetNode = nextNode;
