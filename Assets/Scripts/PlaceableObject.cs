@@ -65,4 +65,14 @@ public class PlaceableObject : MonoBehaviour
             spriteRenderer.color = normalColor;
         }
     }
+
+    public virtual bool CanInteract()
+    {
+        return false;
+    }
+
+    public virtual void Interact(Cat cat)
+    {
+        
+    }
 }

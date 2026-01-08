@@ -30,6 +30,8 @@ public class Cat : MonoBehaviour
     public float minPauseDuration = 2f;
     public float maxPauseDuration = 3f;
 
+    public CatRenderer rend;
+
     private enum CellType
     {
         Floor,
@@ -75,6 +77,11 @@ public class Cat : MonoBehaviour
     private int maxHorizontalWalks;
     private MovementType lastMovementType = MovementType.Idle;
 
+    public void SetExpression(Expressions expressions)
+    {
+        rend.SetExpression(expressions);
+    }
+    
     private void Start()
     {
         InitializePosition();
