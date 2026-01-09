@@ -73,7 +73,12 @@ public class Cat : MonoBehaviour
     private PathNode currentNode;
     private PathNode? targetNode;
     private int lastFloorDirection = 0; // -1 for left, 1 for right, 0 for no horizontal movement
-    private MovementType currentMovementType = MovementType.Idle;
+    private MovementType currentMovementType { get { return _currentMovementType;}
+        set
+        {
+            _currentMovementType = value;
+        } }
+    private MovementType _currentMovementType = MovementType.Idle;
     private float jumpProgress = 0f;
     private float jumpDuration;
     private Vector3 jumpStartPosition;
@@ -122,7 +127,6 @@ public class Cat : MonoBehaviour
         {
             currentMovementType = MovementType.Idle;
             pauseTimer = 0f;
-            pauseDuration = 0f;
         }
         else
         {
@@ -446,15 +450,13 @@ public class Cat : MonoBehaviour
                 // Check if pole exists at target
                 if (IsPoleOccupied(targetPos))
                 {
-                    // Only allow pole-to-pole jumps if not connected
-                    if (currentNode.cellType != CellType.Pole || !ArePolesConnected(currentGridPos, targetPos))
+                    // Only allow pole-to-pole jumps if downwards or not connected
+                    if (currentNode.cellType != CellType.Pole || 
+                        (currentGridPos.y > targetPos.y ||
+                         !ArePolesConnected(currentGridPos, targetPos)))
                     {
-                        // Constrain: cannot jump to poles at a lower Y position
-                        if (targetPos.y >= currentGridPos.y)
-                        {
-                            Vector3 worldPos = gridManager.GridToWorldCenter(targetPos, Vector2Int.one);
-                            validJumps.Add(new PathNode(targetPos, CellType.Pole, worldPos));
-                        }
+                        Vector3 worldPos = gridManager.GridToWorldCenter(targetPos, Vector2Int.one);
+                        validJumps.Add(new PathNode(targetPos, CellType.Pole, worldPos));
                     }
                 }
             }
@@ -467,6 +469,54 @@ public class Cat : MonoBehaviour
             float bVisitTime = GetLastVisitTime(b);
             return aVisitTime.CompareTo(bVisitTime);
         });
+
+        return validJumps;
+    }
+
+    private List<PathNode> GetValidDownwardJumps(Vector2Int currentGridPos)
+    {
+        GridManager gridManager = GridManager.Instance;
+        List<PathNode> validJumps = new List<PathNode>();
+
+        if (gridManager == null) return validJumps;
+
+        // Check all positions within Manhattan distance of jumpRange
+        for (int dx = -jumpRange; dx <= jumpRange; dx++)
+        {
+            for (int dy = -jumpRange; dy <= jumpRange; dy++)
+            {
+                // Skip the current position and any position that isn't lower
+                if (dy >= 0) continue;
+
+                // Calculate Manhattan distance
+                int manhattanDistance = Mathf.Abs(dx) + Mathf.Abs(dy);
+
+                // Only consider positions within the jump range
+                if (manhattanDistance > jumpRange) continue;
+
+                Vector2Int targetPos = currentGridPos + new Vector2Int(dx, dy);
+
+                // Check if floor exists at target
+                if (IsFloorOccupied(targetPos))
+                {
+                    Vector3 worldPos = gridManager.GridToWorldCenter(targetPos, Vector2Int.one);
+                    validJumps.Add(new PathNode(targetPos, CellType.Floor, worldPos));
+                }
+
+                // Check if pole exists at target
+                if (IsPoleOccupied(targetPos))
+                {
+                    // Only allow pole-to-pole jumps if downwards or not connected
+                    if (currentNode.cellType != CellType.Pole || 
+                        (currentGridPos.y > targetPos.y ||
+                         !ArePolesConnected(currentGridPos, targetPos)))
+                    {
+                        Vector3 worldPos = gridManager.GridToWorldCenter(targetPos, Vector2Int.one);
+                        validJumps.Add(new PathNode(targetPos, CellType.Pole, worldPos));
+                    }
+                }
+            }
+        }
 
         return validJumps;
     }
@@ -666,6 +716,9 @@ public class Cat : MonoBehaviour
             consecutiveHorizontalWalks = 0;
         }
 
+        // Save previous position before updating
+        PathNode previousNode = currentNode;
+
         // Update current node to the target we just reached
         currentNode = targetNode.Value;
 
@@ -735,6 +788,23 @@ public class Cat : MonoBehaviour
             }
         } else if (currentMovementType == MovementType.Jump)
         {
+            // If we jumped down to a pole, try to continue jumping down
+            if (currentNode.cellType == CellType.Pole && currentNode.gridPosition.y < previousNode.gridPosition.y)
+            {
+                List<PathNode> downwardJumps = GetValidDownwardJumps(currentNode.gridPosition);
+                if (downwardJumps.Count > 0)
+                {
+                    // Continue jumping down
+                    ChooseRandomMove(downwardJumps);
+                    jumpStartPosition = transform.position;
+                    jumpProgress = 0f;
+                    float jumpDistance = Vector3.Distance(transform.position, targetNode.Value.worldPosition);
+                    var maxJumpDistance = GridManager.Instance.cellSize * jumpRange;
+                    jumpDuration = maxJumpDuration * (jumpDistance / maxJumpDistance);
+                    return;
+                }
+            }
+
             targetNode = null;
             currentMovementType = MovementType.Idle;
         }
