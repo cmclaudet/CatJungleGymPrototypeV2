@@ -150,8 +150,8 @@ MonoBehaviour:
   - {x: 0, y: 0}
   sleepPositions:
   - {fileID: 4821086868202528345}
-  MinSleepTime: 5
-  MaxSleepTime: 10
+  MinSleepTime: 10
+  MaxSleepTime: 15
 --- !u!210 &9015219881050618338
 SortingGroup:
   m_ObjectHideFlags: 0

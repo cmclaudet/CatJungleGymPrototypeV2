@@ -22,7 +22,14 @@ public class BedObject : PlaceableObject
 
     public override void Interact(Cat cat)
     {
-        StartCoroutine(SleepCoroutine(cat, sleepPositions[currentCats.Count]));
+        foreach (var pos in sleepPositions)
+        {
+            if (!currentCats.ContainsKey(pos.name))
+            {
+                StartCoroutine(SleepCoroutine(cat, pos));
+                break;
+            }
+        }
     }
 
     private IEnumerator SleepCoroutine(Cat cat, GameObject sleepPosition)

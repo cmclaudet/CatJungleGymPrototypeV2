@@ -30,6 +30,14 @@ public class Cat : MonoBehaviour
     public float minPauseDuration = 2f;
     public float maxPauseDuration = 3f;
 
+    [Header("Sleep Settings")]
+    [Tooltip("Probability (0-1) that cat will sleep when reaching a bed interaction cell")]
+    [Range(0f, 1f)]
+    public float sleepChance = 0.3f;
+
+    [Tooltip("Minimum time in seconds that must pass between sleeps")]
+    public float minTimeBetweenSleeps = 15f;
+
     public CatRenderer rend;
 
     private enum CellType
@@ -77,6 +85,7 @@ public class Cat : MonoBehaviour
     private Dictionary<Vector2Int, float> visitHistory = new Dictionary<Vector2Int, float>();
     private int maxHorizontalWalks;
     private MovementType lastMovementType = MovementType.Idle;
+    private float lastSleepTime = -999f; // Initialize to very negative so cat can sleep immediately
 
     public void SetExpression(Expressions expressions)
     {
@@ -676,12 +685,22 @@ public class Cat : MonoBehaviour
 
                     if (currentNode.gridPosition == worldInteractionCell)
                     {
-                        // Cat is on an interaction cell, trigger interaction
-                        bed.Interact(this);
-                        currentMovementType = MovementType.Interact;
-                        targetNode = null;
-                        interactionTriggered = true;
-                        break;
+                        // Check if enough time has passed since last sleep
+                        float timeSinceLastSleep = Time.time - lastSleepTime;
+                        if (timeSinceLastSleep >= minTimeBetweenSleeps)
+                        {
+                            // Roll for sleep chance
+                            if (Random.value <= sleepChance)
+                            {
+                                // Cat is on an interaction cell and conditions are met, trigger interaction
+                                bed.Interact(this);
+                                currentMovementType = MovementType.Interact;
+                                targetNode = null;
+                                lastSleepTime = Time.time;
+                                interactionTriggered = true;
+                                break;
+                            }
+                        }
                     }
                 }
 

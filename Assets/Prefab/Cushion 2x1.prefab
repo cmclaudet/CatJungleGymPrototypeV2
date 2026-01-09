@@ -127,9 +127,9 @@ SortingGroup:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 998561697096868862}
   m_Enabled: 1
-  m_SortingLayerID: 387975497
-  m_SortingLayer: 2
-  m_SortingOrder: -1
+  m_SortingLayerID: 0
+  m_SortingLayer: 0
+  m_SortingOrder: 2
   m_SortAtRoot: 0
 --- !u!1 &1987622920304602437
 GameObject:
@@ -171,9 +171,9 @@ SortingGroup:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1987622920304602437}
   m_Enabled: 1
-  m_SortingLayerID: 387975497
-  m_SortingLayer: 2
-  m_SortingOrder: -1
+  m_SortingLayerID: 0
+  m_SortingLayer: 0
+  m_SortingOrder: 2
   m_SortAtRoot: 0
 --- !u!1 &5408819764701815404
 GameObject:
@@ -241,8 +241,8 @@ MonoBehaviour:
   - {fileID: 8898331406276344882}
   - {fileID: 1987622920304602437}
   - {fileID: 998561697096868862}
-  MinSleepTime: 2
-  MaxSleepTime: 2
+  MinSleepTime: 10
+  MaxSleepTime: 15
 --- !u!1 &8898331406276344882
 GameObject:
   m_ObjectHideFlags: 0
@@ -283,7 +283,7 @@ SortingGroup:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 8898331406276344882}
   m_Enabled: 1
-  m_SortingLayerID: 387975497
-  m_SortingLayer: 2
-  m_SortingOrder: -2
+  m_SortingLayerID: 0
+  m_SortingLayer: 0
+  m_SortingOrder: 1
   m_SortAtRoot: 0

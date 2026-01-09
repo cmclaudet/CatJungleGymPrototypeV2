@@ -565,6 +565,7 @@ MonoBehaviour:
   availableObjects:
   - {fileID: 2639137894877670862, guid: a52d9891f4cd545e98aed047fa8b3355, type: 3}
   - {fileID: 1651683066141176646, guid: d62d595dca8af4aa2be3e9e0d152a441, type: 3}
+  - {fileID: 2228462903006259398, guid: 2b1d3f06e538943768f7a3ecd9762841, type: 3}
   - {fileID: 8993332956808848091, guid: 5c96b9eff5a0a41be8e2a7cb85ffcd83, type: 3}
   - {fileID: 1454997705360669315, guid: 0d3fa07e6ad1743fa9e80007ddd4b636, type: 3}
   - {fileID: 6601885542352988227, guid: b706d4a0a5ee748e784acc8cff090f13, type: 3}
