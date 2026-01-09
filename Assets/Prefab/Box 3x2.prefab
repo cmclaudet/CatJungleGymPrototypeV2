@@ -187,7 +187,7 @@ GameObject:
   - component: {fileID: 2028403213358915581}
   - component: {fileID: 1454997705360669315}
   m_Layer: 0
-  m_Name: HollowBox 3x2
+  m_Name: Box 3x2
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0

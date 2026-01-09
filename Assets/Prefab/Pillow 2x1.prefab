@@ -233,7 +233,7 @@ GameObject:
   - component: {fileID: 8255022552593680370}
   - component: {fileID: 8679283348801037784}
   m_Layer: 0
-  m_Name: Cushion 2x1
+  m_Name: Pillow 2x1
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
