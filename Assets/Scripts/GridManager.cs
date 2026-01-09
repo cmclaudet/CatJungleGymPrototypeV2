@@ -272,17 +272,17 @@ public class GridManager : MonoBehaviour
         if (!IsWithinBounds(gridPosition, placeableObject.size))
             return false;
 
-        // If object has top floor, check that those cells are in bounds too
-        if (placeableObject.hasTopFloor && !AreTopFloorCellsInBounds(gridPosition, placeableObject.size))
-            return false;
-
         // Check if cells are available in the appropriate grid
         if (!AreCellsAvailable(gridPosition, placeableObject.size, placeableObject.isFloor))
             return false;
 
-        // If object has top floor, validate those cells can be placed
-        if (placeableObject.hasTopFloor && !AreTopFloorCellsAvailable(gridPosition, placeableObject.size))
-            return false;
+        // If object has top floor and cells are in bounds, validate those cells can be placed
+        // (Out of bounds top floor cells are allowed - they just won't be added)
+        if (placeableObject.hasTopFloor && AreTopFloorCellsInBounds(gridPosition, placeableObject.size))
+        {
+            if (!AreTopFloorCellsAvailable(gridPosition, placeableObject.size))
+                return false;
+        }
 
         // If object needs floor support, check that bottom row has floor
         if (placeableObject.needsFloor && !HasFloorSupport(gridPosition, placeableObject.size))
@@ -410,15 +410,19 @@ public class GridManager : MonoBehaviour
             }
         }
 
-        // If object has top floor, mark those cells in floor grid
+        // If object has top floor, mark those cells in floor grid (only if in bounds)
         if (placeableObject.hasTopFloor)
         {
             int topFloorY = gridPosition.y + placeableObject.size.y;
-            for (int x = 0; x < placeableObject.size.x; x++)
+            // Only add top floor cells if they're within bounds
+            if (topFloorY < gridHeight)
             {
-                Vector2Int cellPos = new Vector2Int(gridPosition.x + x, topFloorY);
-                occupiedFloorCells[cellPos.x, cellPos.y] = true;
-                floorObjectMap[cellPos] = placeableObject;
+                for (int x = 0; x < placeableObject.size.x; x++)
+                {
+                    Vector2Int cellPos = new Vector2Int(gridPosition.x + x, topFloorY);
+                    occupiedFloorCells[cellPos.x, cellPos.y] = true;
+                    floorObjectMap[cellPos] = placeableObject;
+                }
             }
         }
 
@@ -533,38 +537,42 @@ public class GridManager : MonoBehaviour
             }
         }
 
-        // If object has top floor, clear those cells from floor grid
+        // If object has top floor, clear those cells from floor grid (only if they were in bounds when placed)
         if (placeableObject.hasTopFloor)
         {
             int topFloorY = gridPos.y + placeableObject.size.y;
-            for (int x = 0; x < placeableObject.size.x; x++)
+            // Only try to remove top floor cells if they're within bounds (they wouldn't have been added otherwise)
+            if (topFloorY < gridHeight)
             {
-                int cellX = gridPos.x + x;
-
-                if (cellX >= 0 && cellX < gridWidth && topFloorY >= 0 && topFloorY < gridHeight)
+                for (int x = 0; x < placeableObject.size.x; x++)
                 {
-                    // Only clear if no other object has a top floor here
-                    bool hasOtherTopFloor = false;
-                    foreach (var obj in placedObjects)
+                    int cellX = gridPos.x + x;
+
+                    if (cellX >= 0 && cellX < gridWidth && topFloorY >= 0)
                     {
-                        if (obj != placeableObject && obj.hasTopFloor)
+                        // Only clear if no other object has a top floor here
+                        bool hasOtherTopFloor = false;
+                        foreach (var obj in placedObjects)
                         {
-                            int objTopFloorY = obj.gridPosition.y + obj.size.y;
-                            // Check if this object's top floor includes this cell
-                            if (objTopFloorY == topFloorY &&
-                                cellX >= obj.gridPosition.x &&
-                                cellX < obj.gridPosition.x + obj.size.x)
+                            if (obj != placeableObject && obj.hasTopFloor)
                             {
-                                hasOtherTopFloor = true;
-                                break;
+                                int objTopFloorY = obj.gridPosition.y + obj.size.y;
+                                // Check if this object's top floor includes this cell
+                                if (objTopFloorY == topFloorY &&
+                                    cellX >= obj.gridPosition.x &&
+                                    cellX < obj.gridPosition.x + obj.size.x)
+                                {
+                                    hasOtherTopFloor = true;
+                                    break;
+                                }
                             }
                         }
-                    }
 
-                    if (!hasOtherTopFloor)
-                    {
-                        occupiedFloorCells[cellX, topFloorY] = false;
-                        floorObjectMap.Remove(new Vector2Int(cellX, topFloorY));
+                        if (!hasOtherTopFloor)
+                        {
+                            occupiedFloorCells[cellX, topFloorY] = false;
+                            floorObjectMap.Remove(new Vector2Int(cellX, topFloorY));
+                        }
                     }
                 }
             }
