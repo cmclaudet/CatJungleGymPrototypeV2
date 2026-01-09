@@ -581,7 +581,8 @@ public class Cat : MonoBehaviour
     {
         if (!targetNode.HasValue) return;
 
-        Vector3 targetPosition = targetNode.Value.worldPosition;
+        var positionOffset = targetNode.Value.cellType == CellType.Pole ? new Vector3(-0.3f, 0, 0) : Vector3.zero;
+        Vector3 targetPosition = targetNode.Value.worldPosition + positionOffset;
 
         // Move towards target
         transform.position = Vector3.MoveTowards(transform.position, targetPosition, moveSpeed * Time.deltaTime);
@@ -597,7 +598,8 @@ public class Cat : MonoBehaviour
     {
         if (!targetNode.HasValue) return;
 
-        Vector3 targetPosition = targetNode.Value.worldPosition;
+        var positionOffset = targetNode.Value.cellType == CellType.Pole ? new Vector3(-0.3f, 0, 0) : Vector3.zero;
+        Vector3 targetPosition = targetNode.Value.worldPosition + positionOffset;
 
         jumpProgress += Time.deltaTime / jumpDuration;
         jumpProgress = Mathf.Clamp01(jumpProgress);
