@@ -20,6 +20,11 @@ public class BedObject : PlaceableObject
         return currentCats.Count < sleepPositions.Length;
     }
 
+    public bool IsCatInteracting(Cat cat)
+    {
+        return currentCats.ContainsValue(cat);
+    }
+
     public override void Interact(Cat cat)
     {
         foreach (var pos in sleepPositions)

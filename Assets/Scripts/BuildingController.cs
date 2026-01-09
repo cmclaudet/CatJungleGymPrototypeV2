@@ -42,11 +42,15 @@ public class BuildingController : MonoBehaviour
 
     private void Update()
     {
-        if (!isPlacementMode || currentPreviewObject == null)
-            return;
-
-        UpdatePreviewPosition();
-        HandlePlacementInput();
+        if (isPlacementMode && currentPreviewObject != null)
+        {
+            UpdatePreviewPosition();
+            HandlePlacementInput();
+        }
+        else
+        {
+            HandleDeletionInput();
+        }
     }
 
     /// <summary>
@@ -170,10 +174,16 @@ public class BuildingController : MonoBehaviour
             TryPlaceObject();
         }
 
-        // Right click or Escape to cancel
-        if (Input.GetMouseButtonDown(1) || Input.GetKeyDown(KeyCode.Escape))
+        if (Input.GetKeyDown(KeyCode.Escape))
         {
             CancelPlacementMode();
+        }
+        
+        // Right click to delete
+        if (Input.GetMouseButtonDown(1))
+        {
+            Debug.Log("Right click to delete");
+            TryDeleteObject();
         }
     }
 
@@ -233,5 +243,76 @@ public class BuildingController : MonoBehaviour
     public PlaceableObject GetCurrentPrefab()
     {
         return currentPrefab;
+    }
+
+    /// <summary>
+    /// Handles right-click input to delete objects when not in placement mode
+    /// </summary>
+    private void HandleDeletionInput()
+    {
+        // if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject())
+        // {
+        //     return;
+        // }
+
+        // Right click to delete
+        if (Input.GetMouseButtonDown(1))
+        {
+            TryDeleteObject();
+        }
+    }
+
+    /// <summary>
+    /// Attempts to delete a PlaceableObject at the current mouse position
+    /// </summary>
+    private void TryDeleteObject()
+    {
+        if (gridManager == null) return;
+
+        // Get mouse position in world space
+        Vector3 mouseScreenPos = Input.mousePosition;
+        mouseScreenPos.z = 10f;
+        Vector3 mouseWorldPos = mainCamera.ScreenToWorldPoint(mouseScreenPos);
+        mouseWorldPos.z = 0f;
+
+        // Find PlaceableObject under cursor using a raycast
+        RaycastHit2D hit = Physics2D.Raycast(mouseWorldPos, Vector2.zero, 
+            Mathf.Infinity, LayerMask.GetMask("Placeable"));
+
+        if (hit.collider != null)
+        {
+            PlaceableObject placeableObject = hit.collider.GetComponentInParent<PlaceableObject>();
+            if (placeableObject != null && !placeableObject.isPreview)
+            {
+                DeleteObject(placeableObject);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Deletes a PlaceableObject, notifying all cats and removing from grid
+    /// </summary>
+    private void DeleteObject(PlaceableObject placeableObject)
+    {
+        // Notify all cats about the deletion before removing from grid
+        Cat[] allCats = FindObjectsByType<Cat>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+        foreach (Cat cat in allCats)
+        {
+            cat.OnPlaceableObjectDeleted(placeableObject);
+        }
+
+        // If this is a BedObject, stop any active sleep coroutines
+        if (placeableObject is BedObject bedObject)
+        {
+            bedObject.StopAllCoroutines();
+        }
+
+        // Remove from grid manager
+        gridManager.RemoveObject(placeableObject);
+
+        // Destroy the game object
+        Destroy(placeableObject.gameObject);
+
+        Debug.Log($"Deleted {placeableObject.name} at grid position {placeableObject.gridPosition}");
     }
 }

@@ -30,6 +30,10 @@ public class Cat : MonoBehaviour
     public float minPauseDuration = 2f;
     public float maxPauseDuration = 3f;
 
+    [Header("Falling Settings")]
+    [Tooltip("Gravity acceleration when falling")]
+    public float fallGravity = 20f;
+
     [Header("Sleep Settings")]
     [Tooltip("Probability (0-1) that cat will sleep when reaching a bed interaction cell")]
     [Range(0f, 1f)]
@@ -52,7 +56,8 @@ public class Cat : MonoBehaviour
         Pause,
         Walk,
         Jump,
-        Interact
+        Interact,
+        Falling
     }
 
     private struct PathNode
@@ -91,6 +96,7 @@ public class Cat : MonoBehaviour
     private int maxHorizontalWalks;
     private MovementType lastMovementType = MovementType.Idle;
     private float lastSleepTime = -999f; // Initialize to very negative so cat can sleep immediately
+    private float fallVelocity = 0f;
 
     public void SetExpression(Expressions expressions)
     {
@@ -110,7 +116,11 @@ public class Cat : MonoBehaviour
         {
             UpdatePause();
         }
-        if (currentMovementType != MovementType.Idle && targetNode.HasValue)
+        else if (currentMovementType == MovementType.Falling)
+        {
+            UpdateFalling();
+        }
+        else if (currentMovementType != MovementType.Idle && currentMovementType != MovementType.Falling && targetNode.HasValue)
         {
             MoveTowardsTarget();
         }
@@ -816,6 +826,289 @@ public class Cat : MonoBehaviour
         lastFloorDirection = 0;
         consecutiveHorizontalWalks = 0;
         targetNode = null;
+    }
+
+    /// <summary>
+    /// Called to make the cat start falling (e.g., when floor/pole is deleted)
+    /// </summary>
+    public void StartFalling()
+    {
+        // Reset rotation to upright
+        transform.rotation = Quaternion.identity;
+
+        // Unparent from any bed
+        transform.parent = null;
+
+        // Reset expression
+        SetExpression(Expressions.Default);
+
+        currentMovementType = MovementType.Falling;
+        fallVelocity = 0f;
+        targetNode = null;
+        lastFloorDirection = 0;
+        consecutiveHorizontalWalks = 0;
+    }
+
+    private void UpdateFalling()
+    {
+        GridManager gridManager = GridManager.Instance;
+        if (gridManager == null) return;
+
+        // If we're falling from a jump (targetNode still set), continue the arc
+        if (targetNode.HasValue)
+        {
+            UpdateFallingFromJump();
+            return;
+        }
+
+        // Apply gravity
+        fallVelocity += fallGravity * Time.deltaTime;
+
+        // Move downward
+        Vector3 newPosition = transform.position;
+        newPosition.y -= fallVelocity * Time.deltaTime;
+
+        // Calculate ground Y position (Y=0 grid cell center)
+        float groundY = gridManager.GridToWorldCenter(Vector2Int.zero, Vector2Int.one).y;
+
+        // Check if we've reached the ground
+        if (newPosition.y <= groundY)
+        {
+            newPosition.y = groundY;
+            transform.position = newPosition;
+            OnLandFromFall();
+        }
+        else
+        {
+            transform.position = newPosition;
+        }
+    }
+
+    private void UpdateFallingFromJump()
+    {
+        if (!targetNode.HasValue) return;
+
+        GridManager gridManager = GridManager.Instance;
+        if (gridManager == null) return;
+
+        var positionOffset = targetNode.Value.cellType == CellType.Pole ? new Vector3(-0.3f, 0, 0) : Vector3.zero;
+        Vector3 targetPosition = targetNode.Value.worldPosition + positionOffset;
+
+        // Continue the jump arc
+        jumpProgress += Time.deltaTime / jumpDuration;
+        jumpProgress = Mathf.Clamp01(jumpProgress);
+
+        Vector3 newPosition = CalculateJumpPosition(jumpStartPosition, targetPosition, jumpProgress);
+
+        // Calculate ground Y position
+        float groundY = gridManager.GridToWorldCenter(Vector2Int.zero, Vector2Int.one).y;
+
+        // Check if we've hit the ground during the arc
+        if (newPosition.y <= groundY)
+        {
+            newPosition.y = groundY;
+            transform.position = newPosition;
+            targetNode = null;
+            OnLandFromFall();
+            return;
+        }
+
+        transform.position = newPosition;
+
+        // If jump arc is complete, start normal falling
+        if (jumpProgress >= 1f)
+        {
+            targetNode = null;
+            fallVelocity = 0f;
+            // Continue falling from current position
+        }
+    }
+
+    private void OnLandFromFall()
+    {
+        GridManager gridManager = GridManager.Instance;
+        if (gridManager == null) return;
+
+        // Check if landing position is within grid bounds
+        Vector2Int landingGridPos = gridManager.WorldToGrid(transform.position);
+
+        // If out of bounds on X axis, reset to 0,0
+        if (landingGridPos.x < 0 || landingGridPos.x >= gridManager.gridWidth)
+        {
+            landingGridPos = Vector2Int.zero;
+        }
+
+        // Set Y to 0 (ground level)
+        landingGridPos.y = 0;
+
+        // Snap to grid center
+        Vector3 landingWorldPos = gridManager.GridToWorldCenter(landingGridPos, Vector2Int.one);
+        transform.position = landingWorldPos;
+
+        // Update current node to landing position
+        currentNode = new PathNode(landingGridPos, CellType.Floor, landingWorldPos);
+
+        // Reset falling state and go idle
+        fallVelocity = 0f;
+        currentMovementType = MovementType.Idle;
+    }
+
+    /// <summary>
+    /// Called when a PlaceableObject is being deleted to check if this cat needs to fall
+    /// </summary>
+    public void OnPlaceableObjectDeleted(PlaceableObject deletedObject)
+    {
+        GridManager gridManager = GridManager.Instance;
+        if (gridManager == null) return;
+
+        // Check if cat is currently sleeping in a bed that's being deleted
+        if (currentMovementType == MovementType.Interact)
+        {
+            if (deletedObject is BedObject bedObject)
+            {
+                if (bedObject.IsCatInteracting(this))
+                {
+                    // Cat is sleeping and a bed is deleted - start falling
+                    StartFalling();
+                    return;
+                }
+            }
+        }
+
+        // Check if cat is on a floor/pole cell that belongs to the deleted object
+        if (currentMovementType == MovementType.Idle ||
+            currentMovementType == MovementType.Pause ||
+            currentMovementType == MovementType.Walk)
+        {
+            // Check if current node's floor/pole is being deleted
+            if (IsCatOnDeletedObject(deletedObject))
+            {
+                StartFalling();
+                return;
+            }
+        }
+
+        // Check if cat is mid-jump and the target node is being deleted
+        if (currentMovementType == MovementType.Jump && targetNode.HasValue)
+        {
+            if (IsTargetOnDeletedObject(deletedObject))
+            {
+                // Continue jump arc but fall after reaching end of arc
+                // Convert to falling but maintain horizontal momentum
+                StartFallingFromJump();
+                return;
+            }
+        }
+    }
+
+    private bool IsCatOnDeletedObject(PlaceableObject deletedObject)
+    {
+        Vector2Int gridPos = deletedObject.gridPosition;
+        Vector2Int size = deletedObject.size;
+
+        // Check if cat's current position is on this object's floor cells
+        if (currentNode.cellType == CellType.Floor)
+        {
+            // Check if object is a floor
+            if (deletedObject.isFloor)
+            {
+                for (int x = 0; x < size.x; x++)
+                {
+                    for (int y = 0; y < size.y; y++)
+                    {
+                        if (currentNode.gridPosition == new Vector2Int(gridPos.x + x, gridPos.y + y))
+                            return true;
+                    }
+                }
+            }
+
+            // Check if object has a top floor
+            if (deletedObject.hasTopFloor)
+            {
+                int topFloorY = gridPos.y + size.y;
+                for (int x = 0; x < size.x; x++)
+                {
+                    if (currentNode.gridPosition == new Vector2Int(gridPos.x + x, topFloorY))
+                        return true;
+                }
+            }
+        }
+        else if (currentNode.cellType == CellType.Pole)
+        {
+            // Check if object is a pole
+            if (deletedObject.isPole)
+            {
+                for (int x = 0; x < size.x; x++)
+                {
+                    for (int y = 0; y < size.y; y++)
+                    {
+                        if (currentNode.gridPosition == new Vector2Int(gridPos.x + x, gridPos.y + y))
+                            return true;
+                    }
+                }
+            }
+        }
+
+        return false;
+    }
+
+    private bool IsTargetOnDeletedObject(PlaceableObject deletedObject)
+    {
+        if (!targetNode.HasValue) return false;
+
+        Vector2Int gridPos = deletedObject.gridPosition;
+        Vector2Int size = deletedObject.size;
+        Vector2Int targetGridPos = targetNode.Value.gridPosition;
+
+        // Check if target position is on this object's floor cells
+        if (targetNode.Value.cellType == CellType.Floor)
+        {
+            if (deletedObject.isFloor)
+            {
+                for (int x = 0; x < size.x; x++)
+                {
+                    for (int y = 0; y < size.y; y++)
+                    {
+                        if (targetGridPos == new Vector2Int(gridPos.x + x, gridPos.y + y))
+                            return true;
+                    }
+                }
+            }
+
+            if (deletedObject.hasTopFloor)
+            {
+                int topFloorY = gridPos.y + size.y;
+                for (int x = 0; x < size.x; x++)
+                {
+                    if (targetGridPos == new Vector2Int(gridPos.x + x, topFloorY))
+                        return true;
+                }
+            }
+        }
+        else if (targetNode.Value.cellType == CellType.Pole)
+        {
+            if (deletedObject.isPole)
+            {
+                for (int x = 0; x < size.x; x++)
+                {
+                    for (int y = 0; y < size.y; y++)
+                    {
+                        if (targetGridPos == new Vector2Int(gridPos.x + x, gridPos.y + y))
+                            return true;
+                    }
+                }
+            }
+        }
+
+        return false;
+    }
+
+    private void StartFallingFromJump()
+    {
+        // Keep the current jump continuing but mark that we need to fall after
+        // The jump will complete its arc and then the cat will fall
+        currentMovementType = MovementType.Falling;
+        // Keep targetNode so the jump arc completes, but we won't land on it
     }
 
     private void OnDrawGizmos()

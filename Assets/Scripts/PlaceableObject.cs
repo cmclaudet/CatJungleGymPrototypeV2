@@ -60,6 +60,7 @@ public class PlaceableObject : MonoBehaviour
     public void SetPlacedState()
     {
         isPreview = false;
+        spriteRenderer.gameObject.layer = LayerMask.NameToLayer("Placeable");
         if (spriteRenderer != null)
         {
             spriteRenderer.color = normalColor;
